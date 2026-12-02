@@ -8,10 +8,36 @@ phone and add-on catalogues, in one quiet, native Android app.
 <p align="center"><em>Your music. Nothing else.</em></p>
 
 ---
+<p align="center"><b>DOWNLOAD ON YOUR MOBILE</b></p>
+<div align="center">
+  <a href="https://github.com/dharma-labs/ahamusic/releases/download/v1.0.0/AHAM-Music-1.0.0.apk">
+    <img src="https://img.shields.io/badge/Download-AHAM--Music--1.0.0.apk-00B4D8?style=for-the-badge&logo=android&logoColor=white" alt="Download AHAM Music APK" height="42" />
+  </a>
+  <br />
+  <sub>Android 8.0+ • <a href="https://github.com/dharma-labs/ahamusic/releases/tag/v1.0.0">Release Notes (v1.0.0)</a></sub>
+</div>
+
+<br />
+
+<table>
+  <tr>
+    <td><img src="https://github.com/user-attachments/assets/3a10b9cc-48df-4114-96fe-481ed6db41e6" width="210" alt="Screenshot 1" /></td>
+    <td><img src="https://github.com/user-attachments/assets/1da00f0a-70e0-4cc1-85cb-f5e44943f4d0" width="210" alt="Screenshot 2" /></td>
+    <td><img src="https://github.com/user-attachments/assets/31698338-3742-44d6-a517-d49f7ce9b481" width="210" alt="Screenshot 3" /></td>
+    <td><img src="https://github.com/user-attachments/assets/0f8ebbc7-c2a8-4d99-bbdc-9a172d6f7c63" width="210" alt="Screenshot 4" /></td>
+    <td><img src="https://github.com/user-attachments/assets/851074da-2ed0-4d89-80a3-842d5054a86d" width="210" alt="Screenshot 5" /></td>
+    <td><img src="https://github.com/user-attachments/assets/47de510e-7116-47da-9886-11adadcfc38f" width="210" alt="Screenshot 6" /></td>
+    <td><img src="https://github.com/user-attachments/assets/cd9c0bc5-904b-469b-9dc3-a6752ad29d75" width="210" alt="Screenshot 7" /></td>
+    <td><img src="https://github.com/user-attachments/assets/197d0f20-fcd9-4e58-b123-9ad84c24affb" width="210" alt="Screenshot 8" /></td>
+    <td><img src="https://github.com/user-attachments/assets/da2960a8-c230-41b5-951a-ffbf1f0591d5" width="210" alt="Screenshot 9" /></td>
+  </tr>
+</table>
+
+---
 
 ## What it is
 
-अहम् Music is a fork of [Melo](https://github.com/aarush-io/melo), rebuilt around a
+अहम् Music is a open source project, built around a
 single idea: a music player should get out of the way. No feed to scroll, no
 recommendation engine shouting for attention, no advertising, no account required.
 
@@ -62,24 +88,13 @@ themselves receive.
 
 Requirements: JDK 21 or newer, and the Android SDK with platform 37 and build-tools 37.
 
-```bash
-# point Gradle at your SDK
-echo "sdk.dir=/path/to/Android/Sdk" > local.properties
-
-./gradlew :app:assembleDebug
-# app/build/outputs/apk/debug/app-debug.apk
-```
-
-A release build needs a signing config; create `.signing/melo-release.properties` with
-`storeFile`, `storePassword`, `keyAlias` and `keyPassword`, then run
-`./gradlew :app:assembleRelease`.
 
 Optional build flags:
 
 | Flag | Effect |
 | --- | --- |
-| `-PmeloNoInternet` | Builds a variant whose manifest forbids opening a socket, for offline verification. |
-| `-PmeloAbiSplits` | Splits release output per ABI next to the universal APK. |
+| `-Popen sourceNoInternet` | Builds a variant whose manifest forbids opening a socket, for offline verification. |
+| `-Popen sourceAbiSplits` | Splits release output per ABI next to the universal APK. |
 
 ## Design
 
@@ -92,15 +107,25 @@ does not wait for a network call, a font download or a remote config.
 
 ## Credits
 
-- **[Melo](https://github.com/aarush-io/melo)** — the upstream project this fork is built
-  on. Its playback architecture, source integrations and much of its visual language are
-  the work of the Melo contributors. Licensed GPL-3.0.
+- [Mornye](https://github.com/mornyeapp/Mornye), [BitChord](https://github.com/kushagrasinghx/BitChord), [Resona](https://github.com/code-saksham-hash/Resona) and [open source](https://github.com/aarush-io/open source) — the upstream projects this fork is built on. Its playback architecture, source integrations, and much of its visual language are the work of the open source and Mornye contributors. Licensed GPL-3.0.
 - **Bloome** and **opentune** — design references for calm, artwork-led music interfaces.
-- **AndroidX Media3**, **Coil**, **Ktor** and the other libraries listed in
-  `app/build.gradle.kts`.
+- **AndroidX Media3**, **Coil**, **Ktor**, and the other libraries listed in `app/build.gradle.kts`.
+- **Lyrics providers** — credit to lrc.red, BiniLyrics, BetterLyrics, LyricsPlus, SimpMusic, Unison, Megalobiz, KuGou, LRCLIB, and Genius.
 
 अहम् Music is not affiliated with, endorsed by or connected to Spotify, YouTube, Google
-or the Melo project.
+or the open source project.
+
+## # About AHAMUSIC 
+
+AHAMUSIC is an independent, community-driven, third-party audio player and client. It is not affiliated with, endorsed by, or officially connected to Google LLC, YouTube Music, Deezer, Telegram, or their respective parent organizations.
+
+- **No Media Hosting:** AHAMUSIC does not host, upload, or distribute copyrighted music files. It functions solely as a media interface, allowing users to access locally stored audio or stream content through publicly accessible or user-authorized third-party APIs.
+
+- **Responsible Use & API Compliance:** AHAMUSIC is developed for personal, educational, research, and other lawful purposes. Users are responsible for ensuring that their activities comply with applicable copyright legislation, platform policies, and third-party API terms of service.
+
+- **Third-Party Platform Limitations:** AHAMUSIC aims to provide a clean and streamlined listening experience. However, it does not promise uninterrupted access, permanent ad-free playback, or the circumvention of restrictions imposed by third-party services.
+
+- **Open Source & Copyleft:** AHAMUSIC is free and open-source software distributed under the GNU General Public License v3.0 (GPL-3.0). Anyone may use, modify, redistribute, or commercially distribute the software, provided they comply with the license terms, including preserving the same licensing freedoms and making the corresponding source code available when required.
 
 ## Licence
 
