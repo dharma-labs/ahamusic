@@ -107,7 +107,7 @@ does not wait for a network call, a font download or a remote config.
 
 ## Credits
 
-- [Mornye](https://github.com/mornyeapp/Mornye), [BitChord](https://github.com/kushagrasinghx/BitChord), [Resona](https://github.com/code-saksham-hash/Resona) and [open source](https://github.com/aarush-io/open source) — the upstream projects this fork is built on. Its playback architecture, source integrations, and much of its visual language are the work of the open source and Mornye contributors. Licensed GPL-3.0.
+- [Mornye](https://github.com/mornyeapp/Mornye), [BitChord](https://github.com/kushagrasinghx/BitChord), [Resona](https://github.com/code-saksham-hash/Resona)  — the upstream projects this fork is built on. Its playback architecture, source integrations, and much of its visual language are the work of the open source and Mornye contributors. Licensed GPL-3.0.
 - **Bloome** and **opentune** — design references for calm, artwork-led music interfaces.
 - **AndroidX Media3**, **Coil**, **Ktor**, and the other libraries listed in `app/build.gradle.kts`.
 - **Lyrics providers** — credit to lrc.red, BiniLyrics, BetterLyrics, LyricsPlus, SimpMusic, Unison, Megalobiz, KuGou, LRCLIB, and Genius.
