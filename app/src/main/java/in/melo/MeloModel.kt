@@ -236,6 +236,25 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
     val localTracks = mutableLocalTracks.asStateFlow()
     val localPlaylistStore = LocalPlaylistStore(app)
     val listeningHistory = `in`.melo.data.ListeningHistoryStore(app)
+    val listeningSegments = `in`.melo.data.ListeningSegments.get(app)
+
+    /**
+     * What was listened to over [period], read off the two files the device already keeps. Nothing
+     * is asked of a server: a recap of the Spotify account would be someone else's numbers, and it
+     * would not answer at all offline.
+     */
+    internal suspend fun recap(period: `in`.melo.data.RecapPeriod): `in`.melo.data.RecapStats =
+        withContext(Dispatchers.IO) {
+            listeningHistory.load()
+            listeningSegments.load()
+            `in`.melo.data.recapOf(listeningHistory.entries.value, listeningSegments.segments.value, period)
+        }
+
+    /** Forgets every track the app remembers playing, and the minutes measured alongside them. */
+    internal suspend fun clearListening() = withContext(Dispatchers.IO) {
+        listeningHistory.clear()
+        listeningSegments.clear()
+    }
     val localPlaylists = localPlaylistStore.playlists
     fun refreshLocalTracks() { viewModelScope.launch { mutableLocalTracks.value = localLibrary.load() } }
     val pinnedStoreForBackup get() = pinnedStore

@@ -1,0 +1,391 @@
+/*
+ * The year, as five cards you swipe through.
+ *
+ * Everything here is read off the two files the device already keeps: the plays history and the
+ * stretches of listening the player closes when a song pauses. No request is made for it, so the
+ * recap answers on a plane, and nothing that could be called a listening profile exists anywhere
+ * but in this app's own storage. Clearing the history empties it, because it is the same data.
+ */
+package `in`.melo.presentation.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.navigation.NavHostController
+import coil.compose.AsyncImagePainter
+import `in`.melo.R
+import `in`.melo.MeloModel
+import `in`.melo.data.RecapItem
+import `in`.melo.data.RecapPeriod
+import `in`.melo.data.RecapStats
+import `in`.melo.presentation.components.MeloButton
+import `in`.melo.presentation.components.MeloButtonSize
+import `in`.melo.presentation.components.MeloButtonStyle
+import `in`.melo.presentation.components.MeloIconButton
+import `in`.melo.presentation.components.MeloPageScaffold
+import `in`.melo.presentation.components.RecapExportCard
+import `in`.melo.presentation.components.meloPageBarColors
+import `in`.melo.presentation.components.recapCardCapture
+import `in`.melo.presentation.components.recapHero
+import `in`.melo.presentation.components.recapPersonaBand
+import `in`.melo.presentation.components.recapPx
+import `in`.melo.presentation.components.shareRecapCard
+import `in`.melo.presentation.icons.MeloIcons
+import `in`.melo.ui.glass.MeloAlertDialog
+import `in`.melo.ui.glass.MeloSegmentedControl
+import `in`.melo.ui.theme.ArtworkPalette
+import `in`.melo.ui.theme.DotMatrixFamily
+import `in`.melo.ui.theme.GoogleSansRounded
+import `in`.melo.ui.theme.MeloLayout
+import `in`.melo.ui.theme.rememberArtworkPalette
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private val Periods = listOf(RecapPeriod.Month, RecapPeriod.Year, RecapPeriod.All)
+private const val PAGES = 5
+
+/** The deck: one finding per card, in the colours of the sleeve you played most. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController) {
+    var period by remember { mutableStateOf(RecapPeriod.Year) }
+    var stats by remember { mutableStateOf<RecapStats?>(null) }
+    var settled by remember { mutableStateOf(emptySet<String>()) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val layer = rememberGraphicsLayer()
+
+    LaunchedEffect(period) {
+        stats = try { model.recap(period) } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { RecapStats(minutes = 0L, plays = 0, artists = 0, persona = null, busiestHour = null, topArtists = emptyList(), topTracks = emptyList()) }
+        settled = emptySet()
+    }
+
+    val read = stats
+    val shown = read?.takeIf { !it.isEmpty }
+    val sleeveOf = shown?.topTracks?.firstOrNull()?.artworkUrl ?: shown?.topArtists?.firstOrNull()?.artworkUrl
+    val palette = rememberArtworkPalette(sleeveOf)
+    val periodLabel = stringResource(
+        when (period) {
+            RecapPeriod.Month -> R.string.recap_period_month
+            RecapPeriod.Year -> R.string.recap_period_year
+            RecapPeriod.All -> R.string.recap_period_all
+        },
+    )
+    // The card is only worth taking once its sleeves are on it, not when they are still placeholders.
+    val pendingArtwork = shown?.let { current ->
+        (current.topTracks + current.topArtists).mapNotNull(RecapItem::artworkUrl).any { it !in settled }
+    } ?: true
+
+    fun share() {
+        if (busy || shown == null) return
+        busy = true
+        scope.launch {
+            val card = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull()
+            val handed = card != null && shareRecapCard(context, card)
+            failed = !handed
+            busy = false
+        }
+    }
+
+    `in`.melo.presentation.components.MeloPageScaffold(
+        topBar = {
+            TopAppBar(
+                colors = `in`.melo.presentation.components.meloPageBarColors(),
+                title = { Text(stringResource(R.string.recap_title), fontFamily = DotMatrixFamily, modifier = Modifier.padding(start = 8.dp)) },
+                navigationIcon = {
+                    MeloIconButton(
+                        icon = MeloIcons.ArrowBack,
+                        contentDescription = stringResource(R.string.common_back),
+                        onClick = { navController.popBackStack() },
+                        modifier = Modifier.padding(start = MeloLayout.Space2),
+                    )
+                },
+                actions = {
+                    if (shown != null) MeloIconButton(
+                        icon = MeloIcons.Share,
+                        contentDescription = stringResource(R.string.recap_share),
+                        onClick = { share() },
+                        enabled = !pendingArtwork && !busy,
+                        modifier = Modifier.padding(end = 8.dp),
+                    )
+                },
+            )
+        },
+    ) { inner ->
+        Column(
+            Modifier.fillMaxSize().padding(inner).background(palette.background)
+                .navigationBarsPadding().padding(horizontal = MeloLayout.PageGutter),
+        ) {
+            MeloSegmentedControl(
+                options = Periods.map {
+                    stringResource(
+                        when (it) {
+                            RecapPeriod.Month -> R.string.recap_period_month
+                            RecapPeriod.Year -> R.string.recap_period_year
+                            RecapPeriod.All -> R.string.recap_period_all
+                        },
+                    )
+                },
+                selectedIndex = Periods.indexOf(period),
+                onSelect = { period = Periods[it] },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(MeloLayout.Space5))
+
+            val current = shown
+            when {
+                read == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ContainedLoadingIndicator()
+                }
+                current == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.recap_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = palette.onBackgroundVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = MeloLayout.Space8),
+                    )
+                }
+                else -> {
+                    val pager = rememberPagerState(pageCount = { PAGES })
+                    HorizontalPager(
+                        state = pager,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = MeloLayout.Space8),
+                        pageSpacing = MeloLayout.Space3,
+                        beyondViewportPageCount = 1,
+                    ) { page ->
+                        RecapStoryPage(page, current, periodLabel, palette) { url, done ->
+                            if (done) settled = settled + url
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = MeloLayout.Space4, bottom = MeloLayout.Space3),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(PAGES) { index ->
+                            val at = pager.currentPage == index
+                            Box(
+                                Modifier.height(6.dp).width(if (at) 20.dp else 6.dp).clip(RoundedCornerShape(3.dp))
+                                    .background(if (at) palette.accent else palette.divider),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // The card is built at its export size and clipped to a point, so the picture that leaves
+        // the phone is the deck's own UI rather than a second drawing of the same numbers.
+        if (shown != null) Box(Modifier.size(1.dp).clipToBounds()) {
+            RecapExportCard(
+                stats = shown,
+                periodLabel = periodLabel,
+                palette = palette,
+                onArtworkState = { url, done -> if (done) settled = settled + url },
+                modifier = Modifier.recapCardCapture(layer),
+            )
+        }
+    }
+
+    if (failed) MeloAlertDialog(
+        onDismissRequest = { failed = false },
+        title = { Text(stringResource(R.string.recap_title)) },
+        text = { Text(stringResource(R.string.recap_share_failed)) },
+        confirmButton = { MeloButton(text = stringResource(android.R.string.ok), onClick = { failed = false }, size = MeloButtonSize.Medium, style = MeloButtonStyle.Text) },
+    )
+}
+
+/** One card of the deck. */
+@Composable
+private fun RecapStoryPage(
+    page: Int,
+    stats: RecapStats,
+    periodLabel: String,
+    palette: ArtworkPalette,
+    onArtworkState: (String, Boolean) -> Unit,
+) {
+    val hero = recapHero(stats)
+    val band = stats.persona?.let { stringResource(R.string.recap_persona, recapPersonaBand(it)) }
+    RecapPanel(palette) {
+        when (page) {
+            0 -> {
+                StoryKicker(periodLabel, palette)
+                Spacer(Modifier.height(MeloLayout.Space8))
+                StoryFigure(hero.first, hero.second, palette)
+                Spacer(Modifier.height(MeloLayout.Space6))
+                Text(
+                    stringResource(R.string.recap_plays, stats.plays) + " · " +
+                        stringResource(R.string.recap_artists, stats.artists),
+                    color = palette.onBackgroundVariant, fontSize = 17.sp,
+                )
+                if (band != null) Text(band, color = palette.accent, fontSize = 17.sp)
+                Spacer(Modifier.weight(1f))
+                Text(stringResource(R.string.recap_swipe), color = palette.onBackgroundVariant, fontSize = 13.sp)
+            }
+            1 -> {
+                val top = stats.topArtists.firstOrNull()
+                StoryKicker(stringResource(R.string.recap_number_one), palette)
+                Spacer(Modifier.weight(1f))
+                if (top == null) Text(
+                    stringResource(R.string.recap_empty), color = palette.onBackgroundVariant, fontSize = 17.sp,
+                ) else Column(verticalArrangement = Arrangement.spacedBy(MeloLayout.Space5)) {
+                    StorySleeve(top.artworkUrl, 132.dp, palette, onArtworkState)
+                    Text(
+                        top.name, fontFamily = GoogleSansRounded, fontWeight = FontWeight.Bold,
+                        color = palette.onBackground, fontSize = 30.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        stringResource(R.string.recap_started, top.plays),
+                        color = palette.onBackgroundVariant, fontSize = 16.sp,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+            }
+            2 -> StoryList(stringResource(R.string.recap_top_artists), stats.topArtists, palette, onArtworkState)
+            3 -> StoryList(stringResource(R.string.recap_top_tracks), stats.topTracks, palette, onArtworkState)
+            else -> {
+                StoryKicker(stringResource(R.string.recap_in_short), palette)
+                Spacer(Modifier.height(MeloLayout.Space6))
+                StoryFigure(hero.first, hero.second, palette)
+                Spacer(Modifier.height(MeloLayout.Space6))
+                stats.topArtists.firstOrNull()?.let {
+                    StoryLine(stringResource(R.string.recap_number_one), it.name, it.plays, palette)
+                }
+                stats.topTracks.firstOrNull()?.let {
+                    StoryLine(stringResource(R.string.recap_top_tracks), it.name, it.plays, palette)
+                }
+                if (band != null) Text(band, color = palette.accent, fontSize = 16.sp, modifier = Modifier.padding(top = MeloLayout.Space4))
+                Spacer(Modifier.weight(1f))
+                Text(stringResource(R.string.recap_subtitle), color = palette.onBackgroundVariant, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecapPanel(palette: ArtworkPalette, content: @Composable ColumnScope.() -> Unit) {
+    val shape = MeloLayout.CardShape
+    Column(
+        Modifier.fillMaxSize().padding(MeloLayout.Space2).clip(shape)
+            .background(Brush.verticalGradient(listOf(palette.elevated, palette.background)))
+            .border(1.dp, palette.divider, shape)
+            .padding(MeloLayout.Space6),
+    ) { content() }
+}
+
+@Composable
+private fun StoryKicker(text: String, palette: ArtworkPalette) {
+    Text(text, fontFamily = DotMatrixFamily, color = palette.accent, fontSize = 20.sp)
+}
+
+@Composable
+private fun StoryFigure(value: String, label: String, palette: ArtworkPalette) {
+    Column {
+        Text(
+            value, fontFamily = GoogleSansRounded, fontWeight = FontWeight.Bold, color = palette.onBackground,
+            fontSize = 64.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(label, color = palette.onBackgroundVariant, fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun StoryLine(kicker: String, value: String, plays: Int, palette: ArtworkPalette) {
+    Column(Modifier.padding(top = MeloLayout.Space4)) {
+        Text(kicker, color = palette.accent, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MeloLayout.Space3)) {
+            Text(
+                value, fontFamily = GoogleSansRounded, fontWeight = FontWeight.SemiBold, color = palette.onBackground,
+                fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            Text(stringResource(R.string.recap_started, plays), color = palette.onBackgroundVariant, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun StoryList(label: String, items: List<RecapItem>, palette: ArtworkPalette, onArtworkState: (String, Boolean) -> Unit) {
+    StoryKicker(label, palette)
+    Spacer(Modifier.height(MeloLayout.Space5))
+    if (items.isEmpty()) Text(stringResource(R.string.recap_empty), color = palette.onBackgroundVariant, fontSize = 16.sp)
+    items.forEachIndexed { index, item ->
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = MeloLayout.Space3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MeloLayout.Space4),
+        ) {
+            Text("${index + 1}", fontFamily = DotMatrixFamily, color = palette.onBackgroundVariant, fontSize = 18.sp)
+            StorySleeve(item.artworkUrl, 52.dp, palette, onArtworkState)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item.name, fontFamily = GoogleSansRounded, fontWeight = FontWeight.SemiBold,
+                    color = palette.onBackground, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(stringResource(R.string.recap_started, item.plays), color = palette.onBackgroundVariant, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StorySleeve(url: String?, size: androidx.compose.ui.unit.Dp, palette: ArtworkPalette, onArtworkState: (String, Boolean) -> Unit) {
+    val shape = RoundedCornerShape(size * 0.08f)
+    Box(Modifier.size(size).clip(shape).background(palette.divider)) {
+        `in`.melo.presentation.components.SmartImage(
+            model = url,
+            contentDescription = null,
+            modifier = Modifier.size(size),
+            shape = shape,
+            crossfadeDurationMillis = 0,
+            placeholderModel = null,
+            placeHolderBackgroundColor = palette.divider,
+            onState = { state -> if (url != null) onArtworkState(url, state !is AsyncImagePainter.State.Loading) },
+        )
+    }
+}

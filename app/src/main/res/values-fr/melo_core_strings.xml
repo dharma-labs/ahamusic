@@ -609,4 +609,31 @@
     <string name="pipeline_exact_resampled">Non — rééchantillonné</string>
     <string name="pipeline_exact_unknown">Inconnu tant que le titre n’a pas démarré</string>
     <string name="pipeline_mixer_note">Le mixeur d’Android peut encore rééchantillonner après Aham.</string>
+    <string name="recap_title" translatable="false">AHAM RECAP</string>
+    <string name="recap_subtitle">Ce que vous avez écouté, compté sur cet appareil</string>
+    <string name="recap_period_month">Ce mois-ci</string>
+    <string name="recap_period_year">Cette année</string>
+    <string name="recap_period_all">Depuis le début</string>
+    <string name="recap_empty">Rien à compter pour l\'instant. Écoutez quelque chose, puis revenez.</string>
+    <string name="recap_minutes">minutes écoutées</string>
+    <string name="recap_plays">%1$d lectures</string>
+    <string name="recap_artists">%1$d artistes</string>
+    <string name="recap_persona">Vous écoutez surtout %1$s</string>
+    <string name="recap_band_late_night">en pleine nuit</string>
+    <string name="recap_band_dawn">avant le début du jour</string>
+    <string name="recap_band_morning">le matin</string>
+    <string name="recap_band_afternoon">l\'après-midi</string>
+    <string name="recap_band_evening">le soir</string>
+    <string name="recap_band_night">tard le soir</string>
+    <string name="recap_top_artists">Les artistes que vous avez repris</string>
+    <string name="recap_top_tracks">Les titres que vous avez repris</string>
+    <string name="recap_number_one">Le plus écouté</string>
+    <string name="recap_started">lancé %1$d fois</string>
+    <string name="recap_in_short">En résumé</string>
+    <string name="recap_share">Partager</string>
+    <string name="recap_swipe">Faites défiler</string>
+    <string name="recap_hours">heures écoutées</string>
+    <string name="recap_card_footer">Compté sur cet appareil · AHAM MUSIC</string>
+    <string name="recap_rendering">Création de la carte…</string>
+    <string name="recap_share_failed">La carte n\'a pas pu être créée</string>
 </resources>

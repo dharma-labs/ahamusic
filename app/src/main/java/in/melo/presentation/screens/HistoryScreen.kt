@@ -158,7 +158,7 @@ internal fun HistoryScreen(model: MeloModel, navController: NavHostController) {
         onDismissRequest = { clearing = false },
         title = { Text(stringResource(R.string.history_clear)) },
         text = { Text(stringResource(R.string.history_clear_message)) },
-        confirmButton = { `in`.melo.presentation.components.MeloButton(text = stringResource(R.string.history_clear_confirm), onClick = { clearing = false; scope.launch(kotlinx.coroutines.Dispatchers.IO) { model.listeningHistory.clear() } }, size = `in`.melo.presentation.components.MeloButtonSize.Medium, style = `in`.melo.presentation.components.MeloButtonStyle.Tonal, contentColor = MaterialTheme.colorScheme.error) },
+        confirmButton = { `in`.melo.presentation.components.MeloButton(text = stringResource(R.string.history_clear_confirm), onClick = { clearing = false; scope.launch(kotlinx.coroutines.Dispatchers.IO) { model.clearListening() } }, size = `in`.melo.presentation.components.MeloButtonSize.Medium, style = `in`.melo.presentation.components.MeloButtonStyle.Tonal, contentColor = MaterialTheme.colorScheme.error) },
         dismissButton = { `in`.melo.presentation.components.MeloButton(text = stringResource(android.R.string.cancel), onClick = { clearing = false }, size = `in`.melo.presentation.components.MeloButtonSize.Medium, style = `in`.melo.presentation.components.MeloButtonStyle.Text) },
     )
 }

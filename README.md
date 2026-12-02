@@ -66,6 +66,8 @@ matched, the app says so instead of pretending.
 - **Universal playlists** and favourites that do not care which source a track came from.
 - **Synced lyrics**, word by word, with a shareable still card.
 - **A queue you control**: reorder, play next, history, sleep timer.
+- **AHAM RECAP**: five story cards of your own listening, month / year / all time, with a
+  9:16 card for the share sheet.
 - **Background playback** through a Media3 session, with notification and lock-screen controls.
 - **Downloads and offline mode**, so a flight does not stop the music.
 - **Light and dark themes**, five app icons, liquid-glass surfaces, an equalizer and

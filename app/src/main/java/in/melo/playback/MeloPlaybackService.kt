@@ -26,6 +26,8 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import `in`.melo.MainActivity
 import `in`.melo.data.MusicSource
 import `in`.melo.data.musicSourceOf
+import `in`.melo.data.ListeningSegment
+import `in`.melo.data.ListeningSegments
 import `in`.melo.data.UsageAnalytics
 import `in`.melo.data.preferences.SettingsStore
 
@@ -63,11 +65,17 @@ class MeloPlaybackService : MediaSessionService() {
         var bufferingStartedAt: Long? = null
         var listeningStartedAt: Long? = null
         var listeningCatalog = "other"
+        var listeningTrackId: String? = null
         fun telemetryCatalog(): String = when (musicSourceOf(player.currentMediaItem?.mediaId.orEmpty())) {
             MusicSource.Spotify -> "spotify_catalog"
             MusicSource.YouTubeMusic -> "youtube_music"
             MusicSource.Local -> "local"
             MusicSource.Addon -> "addon"
+        }
+        /** What is playing and where it came from, remembered for the stretch that is open. */
+        fun openSegmentContext() {
+            listeningCatalog = telemetryCatalog()
+            listeningTrackId = player.currentMediaItem?.mediaId
         }
         fun recordTrackStart() {
             val id = player.currentMediaItem?.mediaId ?: return
@@ -79,9 +87,19 @@ class MeloPlaybackService : MediaSessionService() {
         fun finishListeningSegment(restart: Boolean = false) {
             val startedAt = listeningStartedAt
             val now = SystemClock.elapsedRealtime()
-            if (startedAt != null) UsageAnalytics.playerPlayingTime(this, now - startedAt, listeningCatalog)
+            if (startedAt != null) {
+                val playedMs = now - startedAt
+                UsageAnalytics.playerPlayingTime(this, playedMs, listeningCatalog)
+                // The recap adds its minutes up from here: the stretch is written where it was measured,
+                // with the wall-clock time it began so a recap can sort listening by hour and by year.
+                val trackId = listeningTrackId
+                if (trackId != null) effectsScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    ListeningSegments.get(this@MeloPlaybackService)
+                        .record(ListeningSegment(System.currentTimeMillis() - playedMs, playedMs, trackId))
+                }
+            }
             listeningStartedAt = if (restart && player.isPlaying) now else null
-            if (listeningStartedAt != null) listeningCatalog = telemetryCatalog()
+            if (listeningStartedAt != null) openSegmentContext()
         }
         fun finishBuffering() {
             val startedAt = bufferingStartedAt ?: return
@@ -106,7 +124,7 @@ class MeloPlaybackService : MediaSessionService() {
                 if (isPlaying) {
                     recordTrackStart()
                     if (listeningStartedAt == null) {
-                        listeningCatalog = telemetryCatalog()
+                        openSegmentContext()
                         listeningStartedAt = SystemClock.elapsedRealtime()
                     }
                 } else {
