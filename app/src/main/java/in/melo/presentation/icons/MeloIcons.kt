@@ -135,6 +135,7 @@ import com.composables.sfsymbols.monochrome.SFTextformat
 import com.composables.sfsymbols.monochrome.SFTimer
 import com.composables.sfsymbols.monochrome.SFTrash
 import com.composables.sfsymbols.monochrome.SFTv
+import com.composables.sfsymbols.monochrome.SFVideoFill
 import com.composables.sfsymbols.monochrome.SFWaveform
 import com.composables.sfsymbols.monochrome.SFWifi
 import com.composables.sfsymbols.monochrome.SFWifiSlash
@@ -282,6 +283,7 @@ object MeloIcons {
     val UploadFile: ImageVector by lazy { bold(SfSymbols.Monochrome.SFArrowUpDocument) }
     val Vibration: ImageVector by lazy { bold(SfSymbols.Monochrome.SFIphoneRadiowavesLeftAndRight) }
     val ViewQuilt: ImageVector by lazy { bold(SfSymbols.Monochrome.SFRectangle3Group) }
+    val Video: ImageVector by lazy { bold(SfSymbols.Monochrome.SFVideoFill) }
     val Visibility: ImageVector by lazy { bold(SfSymbols.Monochrome.SFEye) }
     val VisibilityOff: ImageVector by lazy { bold(SfSymbols.Monochrome.SFEyeSlash) }
     val VolumeDown: ImageVector by lazy { bold(SfSymbols.Monochrome.SFSpeakerWave1) }

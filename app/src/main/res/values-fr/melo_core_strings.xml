@@ -377,6 +377,7 @@
     <string name="settings_music_video_subtitle">Diffuse la vidéo du titre par-dessus sa pochette dans le lecteur plein écran, en sourdine et calée sur l’audio</string>
     <string name="video_full">Afficher la vidéo sur tout l’écran</string>
     <string name="video_split">Ramener la vidéo dans son panneau</string>
+    <string name="player_video_mode">Vidéo</string>
     <string name="settings_full_screen_detail_cover_title">Pochette d’album et de playlist en plein écran</string>
     <string name="settings_full_screen_detail_cover_subtitle">Affiche toute la pochette sur la largeur de la page au lieu d’une bannière recadrée</string>
     <string name="settings_pages_album">Albums et artistes</string>
@@ -642,6 +643,13 @@
     <string name="recap_swipe">Faites défiler</string>
     <string name="recap_hours">heures écoutées</string>
     <string name="recap_card_footer">Compté sur cet appareil · AHAM MUSIC</string>
-    <string name="recap_rendering">Création de la carte…</string>
+    <string name="recap_rendering">Préparation de la carte…</string>
+    <string name="recap_share_title">Partager votre récap</string>
+    <string name="recap_send_photo">Envoyer la carte</string>
+    <string name="recap_send_video">Envoyer la séquence</string>
+    <string name="recap_save_photo">Enregistrer la carte dans Photos</string>
+    <string name="recap_save_video">Enregistrer la séquence dans Films</string>
+    <string name="recap_making_card">Dessin de la carte…</string>
+    <string name="recap_making_video">Fabrication de la séquence…</string>
     <string name="recap_share_failed">La carte n\'a pas pu être créée</string>
 </resources>

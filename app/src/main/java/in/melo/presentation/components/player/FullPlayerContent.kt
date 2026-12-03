@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.media3.common.util.UnstableApi
 import `in`.melo.R
 import `in`.melo.presentation.components.CastBottomSheet
@@ -451,18 +452,16 @@ fun FullPlayerContent(
             chromeVisible = false
         }
     }
-    // A track YouTube Music already served as a video carries its own address. Everything else a
-    // song is played from — a file on the phone, a match from another catalogue — is looked up on
-    // the videos shelf by title and artist, once, and the answer kept on the device.
+    // A track YouTube Music already served as a video carries its own address, and knowing that is
+    // free, so the switch can be offered before the picture is asked for. Everything else a song is
+    // played from — a file on the phone, a match from another catalogue — is looked up on the videos
+    // shelf by title and artist, once, and only when the listener wants the picture.
     var musicVideoId by remember(song.id, appSettings.musicVideo) { mutableStateOf<String?>(null) }
     LaunchedEffect(song.id, appSettings.musicVideo) {
-        if (!appSettings.musicVideo) return@LaunchedEffect
         val music = song.toMusic()
-        val direct = music.youTubeVideoId?.takeIf(YouTubeMusic::isMusicVideo)
-        if (direct != null) {
-            musicVideoId = direct
-            return@LaunchedEffect
-        }
+        musicVideoId = music.youTubeVideoId?.takeIf(YouTubeMusic::isMusicVideo)
+        if (!appSettings.musicVideo) return@LaunchedEffect
+        if (musicVideoId != null) return@LaunchedEffect
         musicVideoId = withContext(Dispatchers.IO) {
             runCatching { TrackMatcher.resolveVideo(ConversionMatching.query(music)) }.getOrNull()
         }
@@ -484,7 +483,7 @@ fun FullPlayerContent(
             placeholderOnColor = placeholderOnColor,
             albumArtQuality = albumArtQuality,
             coverMix = appSettings.albumCoverMix,
-            musicVideoId = if (isLandscape) null else musicVideoId,
+            musicVideoId = if (isLandscape || !appSettings.musicVideo) null else musicVideoId,
             videoClock = if (isLandscape) null else playerViewModel.videoClock(),
             videoActive = !showLyricsSheet,
             requestedScrollIndex = pendingCarouselIndex,
@@ -554,6 +553,11 @@ fun FullPlayerContent(
                 onRepeatToggle = onRepeatToggle,
                 onFavoriteToggle = onFavoriteToggle,
                 toggleGap = LocalDeckSpread.current.transport,
+            )
+            VideoModeToggle(
+                video = appSettings.musicVideo,
+                ink = playerOnBaseColor,
+                onClick = { playerViewModel.updateSettings { it.copy(musicVideo = !it.musicVideo) } },
             )
             AudioStatsCaption(
                 format = audioMetaText,
@@ -1381,6 +1385,44 @@ private fun MusicVideoStage(
             contentDescription = stringResource(if (fullBleed) R.string.video_split else R.string.video_full),
             onClick = onToggleFullBleed,
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+        )
+    }
+}
+
+/**
+ * The one switch between the song's picture and its cover.
+ *
+ * A display mode rather than a setting to dig out of a menu: it is only worth pressing while
+ * looking at the thing it changes, so it sits under the transport in both orientations, lit when
+ * the video is running and quiet when the cover is.
+ */
+@Composable
+private fun VideoModeToggle(
+    video: Boolean,
+    ink: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val content = ink.copy(alpha = if (video) 1f else 0.5f)
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(if (video) ink.copy(alpha = 0.14f) else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Icon(
+            imageVector = MeloIcons.Video,
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = stringResource(R.string.player_video_mode),
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+            color = content,
         )
     }
 }

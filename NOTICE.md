@@ -33,6 +33,15 @@ restrictions of its own.
 - **Doto** (SIL Open Font License 1.1) is used for the dot-matrix display face.
 - The **अ** mark is drawn from the platform Devanagari face and converted to vector paths;
   it is not a font redistribution and carries no separate licence.
+- The butterfly artwork under `app/src/main/res/drawable-nodpi/recap_*.jpg` — the backgrounds
+  for the AHAM RECAP cards and the onboarding welcome image — is **decorative imagery collected
+  by the developer from wallpaper posts on social platforms**, not created for this project and
+  not licensed to it. The original authors are unattributed and have not granted a licence.
+  The GPL covers the code; it does not license these files. **Anyone preparing a public or
+  commercial build of a fork must delete them or replace them with art they have the right to
+  redistribute** — the app falls back to procedurally drawn scenes in
+  `presentation/components/AhamScenery.kt` when they are absent, so removal is a resource swap
+  and not a code change.
 
 ## Trademarks
 

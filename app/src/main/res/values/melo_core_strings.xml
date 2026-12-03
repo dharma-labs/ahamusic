@@ -377,6 +377,7 @@
     <string name="settings_music_video_subtitle">Runs the video of a song over its cover in the full player, muted and in step with the audio</string>
     <string name="video_full">Show the video across the screen</string>
     <string name="video_split">Return the video to its pane</string>
+    <string name="player_video_mode">Video</string>
     <string name="settings_full_screen_detail_cover_title">Full-screen album and playlist cover</string>
     <string name="settings_full_screen_detail_cover_subtitle">Shows the whole cover across the page instead of a cropped banner</string>
     <string name="settings_pages_album">Albums and artists</string>
@@ -652,6 +653,13 @@
     <string name="recap_hours">hours listened</string>
     <string name="recap_card_footer">Counted on this device · AHAM MUSIC</string>
     <string name="recap_rendering">Making the card…</string>
+    <string name="recap_share_title">Share your recap</string>
+    <string name="recap_send_photo">Send the card</string>
+    <string name="recap_send_video">Send the clip</string>
+    <string name="recap_save_photo">Save the card to Photos</string>
+    <string name="recap_save_video">Save the clip to Movies</string>
+    <string name="recap_making_card">Drawing the card…</string>
+    <string name="recap_making_video">Making the clip…</string>
     <string name="recap_share_failed">The card could not be made</string>
     <string name="follow_us_title">Follow us</string>
     <string name="follow_us_detail">@d4.5dx on Instagram</string>

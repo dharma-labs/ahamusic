@@ -17,8 +17,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -61,10 +64,12 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -299,6 +304,33 @@ private fun setAnalytics(context: android.content.Context, enabled: Boolean) {
     UsageAnalytics.setEnabled(context, enabled)
 }
 
+/**
+ * The picture in the middle of the welcome card, between the mark and the words.
+ *
+ * Resolved by name rather than by an `R.` constant: the bundled artwork is optional, and a fork
+ * that deletes it should get the empty space back instead of a build error.
+ */
+@Composable
+private fun WelcomePicture() {
+    val context = LocalContext.current
+    val res = remember { context.resources.getIdentifier(WELCOME_ARTWORK, "drawable", context.packageName) }
+    if (res == 0) return
+    Image(
+        painter = painterResource(res),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .padding(top = 16.dp, bottom = 18.dp)
+            .size(WELCOME_PICTURE_SIZE)
+            .clip(WELCOME_PICTURE_SHAPE)
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)), WELCOME_PICTURE_SHAPE),
+    )
+}
+
+private const val WELCOME_ARTWORK = "recap_thermal"
+private val WELCOME_PICTURE_SIZE = 132.dp
+private val WELCOME_PICTURE_SHAPE = RoundedCornerShape(24.dp)
+
 @Composable
 private fun OnboardingCard(
     step: OnboardingStep,
@@ -318,13 +350,15 @@ private fun OnboardingCard(
     ) {
         when (step) {
             OnboardingStep.CONSENT -> ConsentHeader()
-            OnboardingStep.WELCOME -> MeloMark(
-                refreshing = false,
-                pullFraction = { 0f },
-                animate = true,
-                height = 44.dp,
-                modifier = Modifier.padding(bottom = 14.dp),
-            )
+            OnboardingStep.WELCOME -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                MeloMark(
+                    refreshing = false,
+                    pullFraction = { 0f },
+                    animate = true,
+                    height = 44.dp,
+                )
+                WelcomePicture()
+            }
             OnboardingStep.FINISH -> CardIcon(MeloIcons.CheckCircle)
             else -> Text(
                 text = stringResource(R.string.onboarding_step_count, step.number, OnboardingStep.count),

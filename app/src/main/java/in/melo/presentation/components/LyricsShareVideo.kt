@@ -441,7 +441,7 @@ internal fun shareFileIntent(context: Context, file: File, mime: String): Intent
 internal suspend fun saveToGallery(context: Context, file: File, label: String, video: Boolean): Boolean =
     withContext(Dispatchers.IO) {
         val slug = label.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').lowercase(Locale.ROOT).take(60)
-        val name = "melo-lyrics-$slug-${System.currentTimeMillis() / 1000}.${if (video) "mp4" else "png"}"
+        val name = "aham-${if (video) "clip" else "card"}-$slug-${System.currentTimeMillis() / 1000}.${if (video) "mp4" else "png"}"
         val mime = if (video) VIDEO_MIME else IMAGE_MIME
         val directory = if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
         runCatching {

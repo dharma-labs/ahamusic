@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,11 +49,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,30 +63,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.navigation.NavHostController
-import coil.compose.AsyncImagePainter
 import `in`.melo.R
 import `in`.melo.MeloModel
-import `in`.melo.data.RecapItem
 import `in`.melo.data.RecapPeriod
 import `in`.melo.data.RecapStats
 import `in`.melo.presentation.components.AhamScenery
+import `in`.melo.presentation.components.SceneryTint
+import `in`.melo.presentation.components.buildRecapCard
+import `in`.melo.presentation.components.recapBackdrop
+import `in`.melo.presentation.components.sendRecapImage
+import `in`.melo.presentation.components.sendRecapVideo
 import `in`.melo.presentation.components.MeloButton
 import `in`.melo.presentation.components.MeloButtonSize
 import `in`.melo.presentation.components.MeloButtonStyle
 import `in`.melo.presentation.components.MeloIconButton
 import `in`.melo.presentation.components.MeloPageScaffold
-import `in`.melo.presentation.components.RecapExportCard
 import `in`.melo.presentation.components.formatRecapCount
 import `in`.melo.presentation.components.meloPageBarColors
-import `in`.melo.presentation.components.recapCardCapture
 import `in`.melo.presentation.components.recapHeroValue
 import `in`.melo.presentation.components.recapPersonaBand
 import `in`.melo.presentation.components.recapPx
 import `in`.melo.presentation.components.recapScenery
 import `in`.melo.presentation.components.recapTint
-import `in`.melo.presentation.components.shareRecapCard
 import `in`.melo.presentation.icons.MeloIcons
 import `in`.melo.presentation.utils.LocalReducedMotion
 import `in`.melo.ui.glass.MeloAlertDialog
@@ -106,17 +108,15 @@ private const val PAGES = 5
 internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController) {
     var period by remember { mutableStateOf(RecapPeriod.Year) }
     var stats by remember { mutableStateOf<RecapStats?>(null) }
-    var settled by remember { mutableStateOf(emptySet<String>()) }
-    var busy by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
+    var chooser by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val layer = rememberGraphicsLayer()
 
     LaunchedEffect(period) {
         stats = try { model.recap(period) } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { RecapStats(minutes = 0L, plays = 0, artists = 0, persona = null, busiestHour = null, topArtists = emptyList(), topTracks = emptyList()) }
-        settled = emptySet()
     }
 
     val read = stats
@@ -130,19 +130,28 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
             RecapPeriod.All -> R.string.recap_period_all
         },
     )
-    // The card is only worth taking once its sleeves are on it, not when they are still placeholders.
-    val pendingArtwork = shown?.let { current ->
-        (current.topTracks + current.topArtists).mapNotNull(RecapItem::artworkUrl).any { it !in settled }
-    } ?: true
+    val hero = shown?.let { recapHeroValue(it) }
 
-    fun share() {
-        if (busy || shown == null) return
-        busy = true
+    /**
+     * The card, then handed on: [video] for the clip rather than the picture, [save] for the gallery
+     * rather than the share sheet.
+     */
+    fun take(video: Boolean, save: Boolean) {
+        val current = shown ?: return
+        val figure = hero ?: return
+        if (busy != null) return
+        chooser = false
+        busy = context.getString(if (video) R.string.recap_making_video else R.string.recap_making_card)
         scope.launch {
-            val card = runCatching { layer.toImageBitmap().asAndroidBitmap() }.getOrNull()
-            val handed = card != null && shareRecapCard(context, card)
-            failed = !handed
-            busy = false
+            val painter = runCatching {
+                buildRecapCard(context, current, periodLabel, palette, figure.first, figure.second)
+            }.getOrNull()
+            val handed = painter != null && runCatching {
+                if (video) sendRecapVideo(context, painter, periodLabel, save)
+                else sendRecapImage(context, painter, periodLabel, save)
+            }.getOrDefault(false)
+            if (!handed) failed = true
+            busy = null
         }
     }
 
@@ -163,8 +172,8 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
                     if (shown != null) MeloIconButton(
                         icon = MeloIcons.Share,
                         contentDescription = stringResource(R.string.recap_share),
-                        onClick = { share() },
-                        enabled = !pendingArtwork && !busy,
+                        onClick = { chooser = true },
+                        enabled = busy == null,
                         modifier = Modifier.padding(end = 8.dp),
                     )
                 },
@@ -214,9 +223,7 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
                         pageSpacing = MeloLayout.Space3,
                         beyondViewportPageCount = 1,
                     ) { page ->
-                        RecapStoryPage(page, current, periodLabel, palette, pager.currentPage == page) { url, done ->
-                            if (done) settled = settled + url
-                        }
+                        RecapStoryPage(page, current, periodLabel, palette, pager.currentPage == page)
                     }
                     Row(
                         Modifier.fillMaxWidth().padding(top = MeloLayout.Space4, bottom = MeloLayout.Space3),
@@ -234,18 +241,6 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
                 }
             }
         }
-
-        // The card is built at its export size and clipped to a point, so the picture that leaves
-        // the phone is the deck's own UI rather than a second drawing of the same numbers.
-        if (shown != null) Box(Modifier.size(1.dp).clipToBounds()) {
-            RecapExportCard(
-                stats = shown,
-                periodLabel = periodLabel,
-                palette = palette,
-                onArtworkState = { url, done -> if (done) settled = settled + url },
-                modifier = Modifier.recapCardCapture(layer),
-            )
-        }
     }
 
     if (failed) MeloAlertDialog(
@@ -253,6 +248,40 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
         title = { Text(stringResource(R.string.recap_title)) },
         text = { Text(stringResource(R.string.recap_share_failed)) },
         confirmButton = { MeloButton(text = stringResource(android.R.string.ok), onClick = { failed = false }, size = MeloButtonSize.Medium, style = MeloButtonStyle.Text) },
+    )
+
+    val working = busy
+    if (working != null) MeloAlertDialog(
+        onDismissRequest = { },
+        title = { Text(stringResource(R.string.recap_title)) },
+        text = { Text(working) },
+        confirmButton = { },
+    )
+
+    if (chooser) MeloAlertDialog(
+        onDismissRequest = { chooser = false },
+        title = { Text(stringResource(R.string.recap_share_title)) },
+        text = {
+            Column {
+                RecapChoice(R.string.recap_send_photo) { take(video = false, save = false) }
+                RecapChoice(R.string.recap_send_video) { take(video = true, save = false) }
+                RecapChoice(R.string.recap_save_photo) { take(video = false, save = true) }
+                RecapChoice(R.string.recap_save_video) { take(video = true, save = true) }
+            }
+        },
+        confirmButton = { MeloButton(text = stringResource(android.R.string.cancel), onClick = { chooser = false }, size = MeloButtonSize.Medium, style = MeloButtonStyle.Text) },
+    )
+}
+
+/** One way to let the card go: to an app, or to the device's own gallery. */
+@Composable
+private fun RecapChoice(label: Int, onClick: () -> Unit) {
+    MeloButton(
+        text = stringResource(label),
+        onClick = onClick,
+        size = MeloButtonSize.Medium,
+        style = MeloButtonStyle.Text,
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -264,7 +293,6 @@ private fun RecapStoryPage(
     periodLabel: String,
     palette: ArtworkPalette,
     active: Boolean,
-    onArtworkState: (String, Boolean) -> Unit,
 ) {
     val hero = recapHeroValue(stats)
     val band = stats.persona?.let { stringResource(R.string.recap_persona, recapPersonaBand(it)) }
@@ -291,7 +319,7 @@ private fun RecapStoryPage(
                 if (top == null) Text(
                     stringResource(R.string.recap_empty), color = palette.onBackgroundVariant, fontSize = 17.sp,
                 ) else Column(verticalArrangement = Arrangement.spacedBy(MeloLayout.Space5)) {
-                    StorySleeve(top.artworkUrl, 132.dp, palette, onArtworkState)
+                    StorySleeve(top.artworkUrl, 132.dp, palette)
                     Text(
                         top.name, fontFamily = GoogleSansRounded, fontWeight = FontWeight.Bold,
                         color = palette.onBackground, fontSize = 30.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -303,8 +331,8 @@ private fun RecapStoryPage(
                 }
                 Spacer(Modifier.weight(1f))
             }
-            2 -> StoryList(stringResource(R.string.recap_top_artists), stats.topArtists, palette, active, onArtworkState)
-            3 -> StoryList(stringResource(R.string.recap_top_tracks), stats.topTracks, palette, active, onArtworkState)
+            2 -> StoryList(stringResource(R.string.recap_top_artists), stats.topArtists, palette, active)
+            3 -> StoryList(stringResource(R.string.recap_top_tracks), stats.topTracks, palette, active)
             else -> {
                 StoryKicker(stringResource(R.string.recap_in_short), palette)
                 Spacer(Modifier.height(MeloLayout.Space6))
@@ -366,7 +394,7 @@ private fun RecapPanel(
             .clip(shape)
             .background(palette.background),
     ) {
-        AhamScenery(recapScenery(page), tint, seed = page * 977L, drift = drift, modifier = Modifier.matchParentSize())
+        RecapBackdrop(page, tint, drift)
         Box(
             Modifier
                 .matchParentSize()
@@ -394,6 +422,30 @@ private fun RecapPanel(
                 },
         ) { content() }
     }
+}
+
+/**
+ * What a card sits on: one of the collected backdrops, breathing a little, or — where a build has
+ * them deleted, which [NOTICE] asks a fork to do — the light the app draws for itself.
+ */
+@Composable
+private fun RecapBackdrop(page: Int, tint: SceneryTint, drift: Float) {
+    val context = LocalContext.current
+    val res = remember(page) { recapBackdrop(context, page) }
+    if (res == 0) {
+        AhamScenery(recapScenery(page), tint, seed = page * 977L, drift = drift, modifier = Modifier.fillMaxSize(), markAlpha = 0.55f)
+        return
+    }
+    Image(
+        painter = painterResource(res),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().clipToBounds().graphicsLayer {
+            scaleX = 1.06f
+            scaleY = 1.06f
+            translationY = kotlin.math.sin(drift) * 10.dp.toPx()
+        },
+    )
 }
 
 /** A row of a list, lifting in a beat after the rows above it. */
@@ -454,7 +506,7 @@ private fun StoryLine(kicker: String, value: String, plays: Int, palette: Artwor
 }
 
 @Composable
-private fun StoryList(label: String, items: List<RecapItem>, palette: ArtworkPalette, active: Boolean, onArtworkState: (String, Boolean) -> Unit) {
+private fun StoryList(label: String, items: List<`in`.melo.data.RecapItem>, palette: ArtworkPalette, active: Boolean) {
     StoryKicker(label, palette)
     Spacer(Modifier.height(MeloLayout.Space5))
     if (items.isEmpty()) Text(stringResource(R.string.recap_empty), color = palette.onBackgroundVariant, fontSize = 16.sp)
@@ -468,7 +520,7 @@ private fun StoryList(label: String, items: List<RecapItem>, palette: ArtworkPal
             horizontalArrangement = Arrangement.spacedBy(MeloLayout.Space4),
         ) {
             Text("${index + 1}", fontFamily = DotMatrixFamily, color = palette.onBackgroundVariant, fontSize = 18.sp)
-            StorySleeve(item.artworkUrl, 52.dp, palette, onArtworkState)
+            StorySleeve(item.artworkUrl, 52.dp, palette)
             Column(Modifier.weight(1f)) {
                 Text(
                     item.name, fontFamily = GoogleSansRounded, fontWeight = FontWeight.SemiBold,
@@ -481,7 +533,7 @@ private fun StoryList(label: String, items: List<RecapItem>, palette: ArtworkPal
 }
 
 @Composable
-private fun StorySleeve(url: String?, size: androidx.compose.ui.unit.Dp, palette: ArtworkPalette, onArtworkState: (String, Boolean) -> Unit) {
+private fun StorySleeve(url: String?, size: androidx.compose.ui.unit.Dp, palette: ArtworkPalette) {
     val shape = RoundedCornerShape(size * 0.08f)
     Box(Modifier.size(size).clip(shape).background(palette.divider)) {
         `in`.melo.presentation.components.SmartImage(
@@ -492,7 +544,6 @@ private fun StorySleeve(url: String?, size: androidx.compose.ui.unit.Dp, palette
             crossfadeDurationMillis = 0,
             placeholderModel = null,
             placeHolderBackgroundColor = palette.divider,
-            onState = { state -> if (url != null) onArtworkState(url, state !is AsyncImagePainter.State.Loading) },
         )
     }
 }

@@ -101,6 +101,9 @@ internal fun MusicVideoSurface(
         }
         val source = OkHttpDataSource.Factory(YouTubeMusic.http).setUserAgent(video.userAgent)
         player.setMediaSource(ProgressiveMediaSource.Factory(source).createMediaSource(MediaItem.fromUri(video.url)))
+        // Start the picture where the song already is. Prepared at zero, the first frames decoded
+        // are the video's own opening, and the listener sees them before the first sync tick lands.
+        player.seekTo(clock.position().coerceAtLeast(0L))
         player.prepare()
         framed = false
         player.playWhenReady = active && clock.playing()
@@ -127,22 +130,34 @@ internal fun MusicVideoSurface(
         }
         var lastSeekAt = 0L
         var applied = 1f
+        var drift = 0L
+        var lastMusic = clock.position()
+        var lastWall = SystemClock.elapsedRealtime()
         while (isActive) {
-            delay(SYNC_EVERY_MS)
+            // A picture that is badly wrong is worth looking at more often than one that is only
+            // sliding; a settled one costs four frames a second.
+            delay(if (abs(drift) > CATCH_UP_MS) CATCH_UP_EVERY_MS else SYNC_EVERY_MS)
             val music = clock.position()
+            val wall = SystemClock.elapsedRealtime()
+            // The song moved further than the clock did: the listener scrubbed, skipped, or a new
+            // track arrived. The picture follows at once, whatever the cooldown says.
+            val jumped = abs((music - lastMusic) - (wall - lastWall)) > JUMP_MS
+            lastMusic = music
+            lastWall = wall
             if (music < 0 || !clock.playing()) {
                 if (player.isPlaying) player.pause()
                 continue
             }
             if (!player.isPlaying && player.playbackState != Player.STATE_ENDED) player.playWhenReady = true
-            val drift = player.currentPosition - music
+            drift = player.currentPosition - music
             // A seek costs the picture a stall, so the frame rate closes anything it can reach and
-            // only a drift it would take seconds to unwind is worth one.
-            if (abs(drift) > SEEK_DRIFT_MS) {
+            // only a drift it would take seconds to unwind, or a jump, is worth one.
+            if (jumped || abs(drift) > SEEK_DRIFT_MS) {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastSeekAt > SEEK_COOLDOWN_MS) {
+                if (jumped || now - lastSeekAt > SEEK_COOLDOWN_MS) {
                     lastSeekAt = now
                     player.seekTo(music)
+                    drift = 0L
                 }
             } else {
                 val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.15f, 0.15f) else 0f
@@ -191,9 +206,14 @@ private fun ExoPlayer.videoSizeOf(): VideoSize {
 private const val FREE_HEIGHT = 1080
 private const val METERED_HEIGHT = 480
 private const val SYNC_EVERY_MS = 250L
+private const val CATCH_UP_MS = 250L
+private const val CATCH_UP_EVERY_MS = 60L
 private const val SEEK_DRIFT_MS = 700L
 private const val IGNORE_DRIFT_MS = 25L
 private const val SEEK_COOLDOWN_MS = 2_000L
+
+/** Less than this, and the song's own clock is what moved, not the listener. */
+private const val JUMP_MS = 400L
 
 /** Half a minute of picture held in hand, and two seconds to start moving again after a stall. */
 private const val MIN_BUFFER_MS = 20_000

@@ -25,8 +25,12 @@ data class AppSettings(
     val fullScreenCoverArt: Boolean = true,
     /** The next cover dissolves in over the last when the track changes, instead of sliding in. */
     val albumCoverMix: Boolean = true,
-    /** While a YouTube Music video plays, its picture runs muted over the cover in the full player. */
-    val musicVideo: Boolean = true,
+    /**
+     * The player shows the cover until the listener asks for the picture. A video costs bandwidth
+     * and a second decoder for something many listeners never want running behind a song, so it is
+     * the thing that is switched on, not the thing that arrives by itself.
+     */
+    val musicVideo: Boolean = false,
     /** Album and playlist pages show the whole cover as a full-width square instead of a cropped banner. */
     val fullScreenDetailCover: Boolean = false,
     /** Plays a queued track from the first add-on holding the same recording, instead of YouTube Music. */
