@@ -45,7 +45,7 @@ class GitHubReleaseTest {
     @Test fun rejectsBadDigestsAndDoesNotGuessBetweenAlternativeBuilds() {
         assertNull(parse(release(asset("app.apk").put("digest", "sha256:abc")).toString())!!.apk)
         assertNull(parse(release(asset("arm.apk"), asset("x86.apk")).toString())!!.apk)
-        assertEquals("Melo-v1.3.0.apk", parse(release(asset("arm.apk"), asset("Melo-v1.3.0.apk")).toString())!!.apk!!.name)
+        assertEquals("AHAM-Music-1.3.0.apk", parse(release(asset("arm.apk"), asset("AHAM-Music-1.3.0.apk")).toString())!!.apk!!.name)
         assertNull(parse(release(asset("app.apk").put("state", "new")).toString())!!.apk)
     }
 

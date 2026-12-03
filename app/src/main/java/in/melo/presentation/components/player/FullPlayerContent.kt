@@ -108,6 +108,8 @@ import `in`.melo.data.model.Song
 import `in`.melo.data.model.toMusic
 import `in`.melo.data.youtube.YouTubeMusic
 import `in`.melo.data.youtube.youTubeVideoId
+import `in`.melo.data.youtube.TrackMatcher
+import `in`.melo.data.ConversionMatching
 import `in`.melo.data.preferences.AlbumArtQuality
 import `in`.melo.data.preferences.CarouselStyle
 import `in`.melo.data.preferences.FullPlayerLoadingTweaks
@@ -430,11 +432,21 @@ fun FullPlayerContent(
     val configuration = LocalConfiguration.current
     val fullBleedCover = appSettings.fullScreenCoverArt && !isLandscape &&
         configuration.screenWidthDp <= configuration.screenHeightDp * FULL_BLEED_MAX_ASPECT
-    // Only a track YouTube Music showed as a video has a picture worth fetching; a song from an
-    // album is an auto-generated still of its own cover, which the player already draws.
-    val musicVideoId = remember(song.id, appSettings.musicVideo) {
-        if (!appSettings.musicVideo) null
-        else song.toMusic().youTubeVideoId?.takeIf(YouTubeMusic::isMusicVideo)
+    // A track YouTube Music already served as a video carries its own address. Everything else a
+    // song is played from — a file on the phone, a match from another catalogue — is looked up on
+    // the videos shelf by title and artist, once, and the answer kept on the device.
+    var musicVideoId by remember(song.id, appSettings.musicVideo) { mutableStateOf<String?>(null) }
+    LaunchedEffect(song.id, appSettings.musicVideo) {
+        if (!appSettings.musicVideo) return@LaunchedEffect
+        val music = song.toMusic()
+        val direct = music.youTubeVideoId?.takeIf(YouTubeMusic::isMusicVideo)
+        if (direct != null) {
+            musicVideoId = direct
+            return@LaunchedEffect
+        }
+        musicVideoId = withContext(Dispatchers.IO) {
+            runCatching { TrackMatcher.resolveVideo(ConversionMatching.query(music)) }.getOrNull()
+        }
     }
     val albumCoverSection: @Composable (Modifier) -> Unit = { modifier ->
         FullPlayerAlbumCoverSection(

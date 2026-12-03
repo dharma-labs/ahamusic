@@ -36,23 +36,47 @@ object TrackMatcher {
 
     fun forget(key: String) = preferences?.edit { remove(key) }
 
+    /**
+     * The picture of a track YouTube Music never offered as a video: a file on the phone, or a song
+     * that arrived through a match. Only the videos shelf is searched, and the auto-generated song
+     * bonus is dropped, so a candidate has to be an actual upload rather than the best audio.
+     * Misses are kept too, under their own key, so a song without a video is never searched again.
+     */
+    fun resolveVideo(query: MatchQuery): String? {
+        val key = VIDEO_KEY + query.key
+        known(key)?.let { return it.takeIf(String::isNotEmpty) }
+        val text = "${query.title.searchTitle()} ${primaryArtist(query.artists)}".trim()
+        val videos = runCatching { YouTubeMusic.searchVideos(text) }.getOrNull() ?: return null
+        val videoId = bestMatch(query, emptyList(), withPictures(videos), durationCounts = false)?.first?.youTubeVideoId
+        preferences?.edit { putString(key, videoId.orEmpty()) }
+        return videoId
+    }
+
+    /** Only the rows YouTube Music served as actual uploads: an auto-generated song has no picture. */
+    fun withPictures(candidates: List<Music>): List<Music> =
+        candidates.filter { it.youTubeVideoId?.let(YouTubeMusic::isMusicVideo) == true }
+
     /** The candidate with the highest score, if it reaches [ACCEPTED]. Songs get a small advantage over videos. */
-    fun bestMatch(query: MatchQuery, songs: List<Music>, videos: List<Music>): Pair<Music, Double>? =
-        (songs.map { it to score(query, it) + SONG_BONUS } + videos.map { it to score(query, it) })
+    fun bestMatch(query: MatchQuery, songs: List<Music>, videos: List<Music>, durationCounts: Boolean = true): Pair<Music, Double>? =
+        (songs.map { it to score(query, it, durationCounts) + SONG_BONUS } + videos.map { it to score(query, it, durationCounts) })
             .filter { it.second >= ACCEPTED }
             .maxByOrNull { it.second }
 
-    /** 0..1: title (45 %), artist (35 %) and duration (20 %), minus versions the original is not. */
-    fun score(query: MatchQuery, candidate: Music): Double {
+    /**
+     * 0..1: title (45 %), artist (35 %) and duration (20 %), minus versions the original is not.
+     * A picture is muted and follows the song's clock, so an official video that runs longer than the
+     * recording is still the right video: [durationCounts] is false when the picture is what matters.
+     */
+    fun score(query: MatchQuery, candidate: Music, durationCounts: Boolean = true): Double {
         val title = titleSimilarity(query.title, candidate.title)
         if (title < MIN_TITLE) return 0.0
         val artist = artistSimilarity(query.artists, candidate.subtitle, candidate.title)
-        val duration = durationSimilarity(query.durationMs, candidate.durationMs)
+        val duration = if (durationCounts) durationSimilarity(query.durationMs, candidate.durationMs) else 1.0
         var total = 0.45 * title + 0.35 * artist + 0.20 * duration
         val wanted = normalize(query.title + " " + query.album)
         val found = normalize(candidate.title)
         VERSION_WORDS.forEach { word -> if (found.containsWord(word) && !wanted.containsWord(word)) total -= VERSION_PENALTY }
-        if (query.durationMs > 0 && candidate.durationMs > 0 && kotlin.math.abs(query.durationMs - candidate.durationMs) > 60_000) total -= 0.2
+        if (durationCounts && query.durationMs > 0 && candidate.durationMs > 0 && kotlin.math.abs(query.durationMs - candidate.durationMs) > 60_000) total -= 0.2
         // Same album name: most likely the same release of the recording.
         if (query.album.isNotBlank() && normalize(query.album) == normalize(candidate.album)) total += ALBUM_BONUS
         return total.coerceIn(0.0, 1.0)
@@ -143,6 +167,7 @@ object TrackMatcher {
     private val FEATURING = Regex("""(?i)\s(feat|ft)\.?\s.*$""")
     private const val ACCEPTED = 0.55
     private const val CONFIDENT = 0.8
+    private const val VIDEO_KEY = "video:"
     private const val MIN_TITLE = 0.45
     private const val SONG_BONUS = 0.05
     private const val ALBUM_BONUS = 0.05

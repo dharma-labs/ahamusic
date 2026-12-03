@@ -10,6 +10,7 @@ import `in`.melo.data.youtube.parseTrackRows
 import `in`.melo.data.youtube.playlistTitle
 import `in`.melo.data.youtube.preferredOrder
 import `in`.melo.data.youtube.youTubePlaylistId
+import `in`.melo.data.youtube.YouTubeMusic
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -42,6 +43,35 @@ class MultiServiceTest {
             ytm("audio", "The Weeknd - Blinding Lights (Official Audio)", "TheWeekndVEVO", 201),
         )
         assertEquals("${YTM_TRACK_PREFIX}audio", TrackMatcher.bestMatch(query, emptyList(), videos)?.first?.id)
+    }
+
+    // A picture is looked for on the videos shelf alone, and an upload's length is not its fault. --
+    @Test fun onlyRowsWithAPictureAreCandidates() {
+        YouTubeMusic.rememberMusicVideo("official")
+        YouTubeMusic.rememberMusicVideo("dance")
+        val rows = listOf(
+            ytm("atv", "Blinding Lights", "The Weeknd", 200),
+            ytm("dance", "The Weeknd - Blinding Lights (Official Dance Video)", "T. EIAN", 210),
+            ytm("official", "The Weeknd - Blinding Lights (Official Video)", "TheWeekndVEVO", 263),
+        )
+        assertEquals(
+            listOf("${YTM_TRACK_PREFIX}dance", "${YTM_TRACK_PREFIX}official"),
+            TrackMatcher.withPictures(rows).map(Music::id),
+        )
+    }
+
+    @Test fun videoChoiceIgnoresTheLengthOfTheUpload() {
+        val query = MatchQuery("local:1", "Blinding Lights", "The Weeknd", 200_040)
+        YouTubeMusic.rememberMusicVideo("official")
+        YouTubeMusic.rememberMusicVideo("dance")
+        val uploads = TrackMatcher.withPictures(listOf(
+            ytm("official", "The Weeknd - Blinding Lights (Official Video)", "TheWeekndVEVO", 263),
+            ytm("dance", "The Weeknd - Blinding Lights (Official Dance Video)", "T. EIAN", 210),
+        ))
+        // Scored for audio the 63 second difference demotes the official video below the shorter
+        // upload; a picture is muted and follows the song's clock, so YouTube's own order stands.
+        assertEquals("${YTM_TRACK_PREFIX}official", TrackMatcher.bestMatch(query, emptyList(), uploads, durationCounts = false)?.first?.id)
+        assertEquals("${YTM_TRACK_PREFIX}dance", TrackMatcher.bestMatch(query, emptyList(), uploads)?.first?.id)
     }
 
     @Test fun bestMatchRefusesUnrelatedTracks() {
