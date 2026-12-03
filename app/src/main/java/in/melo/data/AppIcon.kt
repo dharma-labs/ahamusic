@@ -30,10 +30,10 @@ enum class AppIcon(
     val ambient: Color,
 ) {
     MINT(
-        "LauncherMint", R.drawable.app_icon_preview, R.string.app_icon_mint,
-        markDark = Color(0xFFF2EDE3) to Color(0xFFD9C5A5),
-        markLight = Color(0xFF2A2A27) to Color(0xFF14130F),
-        ambient = Color(0xFFC9B79B),
+        "LauncherMint", R.drawable.app_icon_preview, R.string.app_icon_monarch,
+        markDark = Color(0xFFFBCB5B) to Color(0xFFEA7A1E),
+        markLight = Color(0xFFB4611A) to Color(0xFF8A4413),
+        ambient = Color(0xFFD98A2B),
     ),
     ICE(
         "LauncherIce", R.drawable.app_icon_preview_ice, R.string.app_icon_ice,

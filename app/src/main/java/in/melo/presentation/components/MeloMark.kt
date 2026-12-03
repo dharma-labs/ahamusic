@@ -24,17 +24,17 @@ import `in`.melo.R
 import kotlin.math.min
 import `in`.melo.presentation.utils.LocalReducedMotion
 
-// The mark is drawn in a 100-unit box: 54 units tall, centred on (50, 50).
+// The mark is drawn in a 100-unit box: 62 units across, centred on (50, 50).
 private const val MarkUnits = 100f
-private const val MarkWidthUnits = 61.2f
-private const val MarkHeightUnits = 54f
+private const val MarkWidthUnits = 62f
+private const val MarkHeightUnits = 57.32f
 private const val MarkFill = 0.9f
 
-/** Width over height of the Devanagari अ as it is drawn here. */
-private const val MarkAspect = 1.13f
+/** Width over height of the butterfly as the trace comes out. */
+private const val MarkAspect = 1.082f
 
 /**
- * The AHAM mark, the Devanagari letter अ, set in the surrounding text colour.
+ * The AHAM mark, the butterfly the app icon is cut from, set in the surrounding text colour.
  *
  * It doubles as the pull-to-refresh indicator: it stretches while you pull and settles
  * back on a spring, and it breathes gently while a refresh runs. With motion reduced
