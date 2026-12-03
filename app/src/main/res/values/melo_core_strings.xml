@@ -410,7 +410,6 @@
     <string name="history_clear_message">Removes the plays recorded on this device. Spotify\'s own history is not changed.</string>
     <string name="history_clear_confirm">Clear</string>
     <string name="history_hub_title">History</string>
-    <string name="history_hub_detail">Listening history and AHAM RECAP</string>
     <string name="history_hub_note">Both are counted on this phone. Nothing is uploaded to work them out.</string>
     <string name="login_optional">Optional</string>
     <!-- Google account and YouTube Music playlists -->
@@ -655,12 +654,19 @@
     <string name="recap_rendering">Making the card…</string>
     <string name="recap_share_title">Share your recap</string>
     <string name="recap_send_photo">Send the card</string>
+    <string name="recap_send_photo_clear">Send it with no background</string>
     <string name="recap_send_video">Send the clip</string>
-    <string name="recap_save_photo">Save the card to Photos</string>
-    <string name="recap_save_video">Save the clip to Movies</string>
+    <string name="recap_save_photo">Save the card</string>
+    <string name="recap_save_photo_clear">Save it with no background</string>
+    <string name="recap_save_video">Save the clip</string>
     <string name="recap_making_card">Drawing the card…</string>
     <string name="recap_making_video">Making the clip…</string>
     <string name="recap_share_failed">The card could not be made</string>
+    <string name="recap_ring_share">%1$d%% of it is these three</string>
+    <string name="recap_cell_plays">plays</string>
+    <string name="recap_cell_artists">artists</string>
+    <string name="recap_cell_hours">hours</string>
+    <string name="recap_cell_minutes">minutes</string>
     <string name="follow_us_title">Follow us</string>
     <string name="follow_us_detail">@d4.5dx on Instagram</string>
     <string name="lets_go">Let\'s Go</string>

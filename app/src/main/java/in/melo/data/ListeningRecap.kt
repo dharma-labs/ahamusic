@@ -70,7 +70,7 @@ internal fun recapOf(
     val byArtist = LinkedHashMap<String, Int>()
     val artistArtwork = HashMap<String, String>()
     for (entry in played) {
-        val artist = entry.track.subtitle.trim()
+        val artist = recapArtistName(entry.track.subtitle)
         if (artist.isEmpty()) continue
         byArtist[artist] = (byArtist[artist] ?: 0) + 1
         // A credited artist gets the sleeve of the first of its tracks that had one.
@@ -108,5 +108,26 @@ internal fun personaOf(hour: Int): ListeningPersona = when (hour) {
     in 17..21 -> ListeningPersona.Evening
     else -> ListeningPersona.Night
 }
+
+/**
+ * An artist line as it would be said back to the listener.
+ *
+ * The sources hand over a credited line with every separator they have in it — commas, bullets,
+ * middots, bare ampersands — and, on the artist pages, a subscriber count standing where a name
+ * should be. Split on all of them, drop what is only punctuation or a count, rebuild with one.
+ */
+internal fun recapArtistName(raw: String): String {
+    val parts = raw.split(',', ';', '/', '&', '·', '•', '|', '\n')
+        .map { it.trim().trimStart('-').trim().replace(LeadingCount, "").trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+    return parts.joinToString(" · ")
+}
+
+/**
+ * A subscriber count standing where a name should be, glued to the name after it or left alone.
+ * Only a count with a boundary after it counts, so "8Miles" keeps its opening.
+ */
+private val LeadingCount = Regex("""^\d{1,3}(?:[.,]\d+)?[KkMmBb](?:\s|$)""")
 
 private const val TOP = 5

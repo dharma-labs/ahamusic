@@ -89,6 +89,13 @@ fun AhamBrandCurtain(modifier: Modifier = Modifier) {
                 letterSpacing = 5.sp,
                 modifier = Modifier.padding(top = 16.dp),
             )
+            Text(
+                text = "by Dharmendra",
+                color = SILVER.copy(alpha = 0.62f),
+                fontSize = 11.sp,
+                letterSpacing = 1.6.sp,
+                modifier = Modifier.padding(top = 10.dp),
+            )
         }
     }
 }

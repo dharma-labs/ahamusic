@@ -71,7 +71,9 @@ import `in`.melo.data.RecapStats
 import `in`.melo.presentation.components.AhamScenery
 import `in`.melo.presentation.components.SceneryTint
 import `in`.melo.presentation.components.buildRecapCard
+import `in`.melo.presentation.components.RecapGround
 import `in`.melo.presentation.components.recapBackdrop
+import `in`.melo.presentation.components.recapLayoutFor
 import `in`.melo.presentation.components.sendRecapImage
 import `in`.melo.presentation.components.sendRecapVideo
 import `in`.melo.presentation.components.MeloButton
@@ -134,17 +136,23 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
 
     /**
      * The card, then handed on: [video] for the clip rather than the picture, [save] for the gallery
-     * rather than the share sheet.
+     * rather than the share sheet, [clear] for the numbers with nothing behind them.
      */
-    fun take(video: Boolean, save: Boolean) {
+    fun take(video: Boolean, save: Boolean, clear: Boolean = false) {
         val current = shown ?: return
         val figure = hero ?: return
         if (busy != null) return
         chooser = false
         busy = context.getString(if (video) R.string.recap_making_video else R.string.recap_making_card)
         scope.launch {
+            // A clip has no alpha channel for a transparent card to sit in, so the moving one always
+            // wears a ground; which ground, and which picture under it, is decided by the exporter.
+            val surface = if (clear && !video) RecapGround.Clear else if ((0..2).random() == 0) RecapGround.Duotone else RecapGround.Photo
             val painter = runCatching {
-                buildRecapCard(context, current, periodLabel, palette, figure.first, figure.second)
+                buildRecapCard(
+                    context, current, periodLabel, palette, figure.first, figure.second,
+                    arrangement = recapLayoutFor(period), surface = surface,
+                )
             }.getOrNull()
             val handed = painter != null && runCatching {
                 if (video) sendRecapVideo(context, painter, periodLabel, save)
@@ -264,8 +272,10 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
         text = {
             Column {
                 RecapChoice(R.string.recap_send_photo) { take(video = false, save = false) }
+                RecapChoice(R.string.recap_send_photo_clear) { take(video = false, save = false, clear = true) }
                 RecapChoice(R.string.recap_send_video) { take(video = true, save = false) }
                 RecapChoice(R.string.recap_save_photo) { take(video = false, save = true) }
+                RecapChoice(R.string.recap_save_photo_clear) { take(video = false, save = true, clear = true) }
                 RecapChoice(R.string.recap_save_video) { take(video = true, save = true) }
             }
         },

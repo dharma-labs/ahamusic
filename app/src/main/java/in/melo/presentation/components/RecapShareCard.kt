@@ -23,7 +23,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /** Past ten hours the deck counts hours: "1,240 minutes" is not a figure anyone holds in their head. */
-private const val HOURS_FROM_MINUTES = 600L
+internal const val HOURS_FROM_MINUTES = 600L
 
 /** One pixel of a fixed-size drawing, told in the units of the screen it is being built on. */
 @Composable

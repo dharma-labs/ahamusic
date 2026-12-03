@@ -410,7 +410,6 @@
     <string name="history_clear_message">Supprime les écoutes enregistrées sur cet appareil. L’historique de Spotify n’est pas modifié.</string>
     <string name="history_clear_confirm">Effacer</string>
     <string name="history_hub_title">Historique</string>
-    <string name="history_hub_detail">Historique d’écoute et AHAM RECAP</string>
     <string name="history_hub_note">Les deux sont comptés sur cet appareil. Rien n’est envoyé pour les calculer.</string>
     <string name="settings_history_subtitle">Tout ce que vous avez écouté, le plus récent d’abord</string>
     <string name="login_optional">Facultatif</string>
@@ -646,10 +645,17 @@
     <string name="recap_rendering">Préparation de la carte…</string>
     <string name="recap_share_title">Partager votre récap</string>
     <string name="recap_send_photo">Envoyer la carte</string>
+    <string name="recap_send_photo_clear">Envoyer sans fond</string>
     <string name="recap_send_video">Envoyer la séquence</string>
-    <string name="recap_save_photo">Enregistrer la carte dans Photos</string>
-    <string name="recap_save_video">Enregistrer la séquence dans Films</string>
+    <string name="recap_save_photo">Enregistrer la carte</string>
+    <string name="recap_save_photo_clear">Enregistrer sans fond</string>
+    <string name="recap_save_video">Enregistrer la séquence</string>
     <string name="recap_making_card">Dessin de la carte…</string>
     <string name="recap_making_video">Fabrication de la séquence…</string>
     <string name="recap_share_failed">La carte n\'a pas pu être créée</string>
+    <string name="recap_ring_share">%1$d%% pour ces trois titres</string>
+    <string name="recap_cell_plays">lectures</string>
+    <string name="recap_cell_artists">artistes</string>
+    <string name="recap_cell_hours">heures</string>
+    <string name="recap_cell_minutes">minutes</string>
 </resources>

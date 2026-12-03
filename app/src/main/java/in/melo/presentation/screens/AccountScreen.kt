@@ -10,10 +10,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,9 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -92,7 +100,7 @@ fun AccountScreen(model: MeloModel, account: AccountUi) {
                     MeloWordmark()
                 }
                 Spacer(Modifier.height(MeloLayout.Space6))
-                Spacer(Modifier.weight(1f))
+                WelcomeArt(Modifier.weight(1f), colors.outlineVariant)
                 Text(stringResource(R.string.melo_intro), style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(MeloLayout.Space2))
                 Text(stringResource(R.string.melo_intro_sources),
@@ -111,6 +119,44 @@ fun AccountScreen(model: MeloModel, account: AccountUi) {
         }
     }
 }
+
+/**
+ * The picture the introduction holds its place for: it fills the empty middle of the screen,
+ * between the brand and the words, and takes the weight the gap used to have.
+ *
+ * Resolved by name rather than an `R.` constant, so a fork that deletes the bundled artwork gets
+ * the empty gap back instead of a build error.
+ */
+@Composable
+private fun WelcomeArt(modifier: Modifier, outline: androidx.compose.ui.graphics.Color) {
+    val ctx = LocalContext.current
+    val res = remember { ctx.resources.getIdentifier(WELCOME_ARTWORK, "drawable", ctx.packageName) }
+    if (res == 0) {
+        Spacer(modifier)
+        return
+    }
+    Box(
+        modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            painter = painterResource(res),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = WELCOME_ART_MAX)
+                .heightIn(max = WELCOME_ART_MAX)
+                .aspectRatio(1f)
+                .clip(WELCOME_ART_SHAPE)
+                .border(BorderStroke(1.dp, outline.copy(alpha = 0.45f)), WELCOME_ART_SHAPE),
+        )
+    }
+}
+
+private const val WELCOME_ARTWORK = "recap_thermal"
+private val WELCOME_ART_MAX = 360.dp
+private val WELCOME_ART_SHAPE = RoundedCornerShape(28.dp)
 
 @Composable
 private fun SignInForm(account: AccountUi, model: MeloModel, googleFailed: Boolean, onGoogle: () -> Unit) {

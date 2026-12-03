@@ -91,4 +91,29 @@ class ListeningRecapTest {
         assertNull(stats.persona)
         assertTrue(stats.topArtists.isEmpty() && stats.topTracks.isEmpty())
     }
+
+    /**
+     * YouTube Music hands over its bylines already joined with separators of its own, and the card
+     * prints the artist's name as the largest thing on it. A count token is not a person either.
+     */
+    @Test fun bylinesAreCleanedOfSeparatorsAndSubscriberCounts() {
+        assertEquals("Abeer Pandit · Rohansh Pandit · Akasa",
+            recapArtistName("& · Abeer Pandit · • · 6.7M Rohansh Pandit · , · Akasa ·"))
+        assertEquals("Ariana Grande · Doja Cat", recapArtistName("Ariana Grande, Doja Cat"))
+        assertEquals("Ariana Grande · Doja Cat", recapArtistName("Ariana Grande & Doja Cat"))
+        assertEquals("Alpha", recapArtistName("Alpha"))
+        assertEquals("a name that opens like a count keeps its opening", "8Miles", recapArtistName("8Miles"))
+        assertEquals("a byline of nothing but separators says nothing", "", recapArtistName("  · , · "))
+    }
+
+    @Test fun oneArtistUnderThreeBylineSpellingsIsStillOneRow() {
+        val entries = listOf(
+            play("ytm:1", "One", "Jaydon, 1.2M", at("2026-12-02T10:00:00Z")),
+            play("ytm:2", "Two", "Jaydon · • ·", at("2026-12-02T11:00:00Z")),
+            play("ytm:3", "Three", "Jaydon", at("2026-12-02T12:00:00Z")),
+        )
+        val stats = recapOf(entries, emptyList(), RecapPeriod.Month, now, utc)
+        assertEquals(listOf("Jaydon"), stats.topArtists.map(RecapItem::name))
+        assertEquals(3, stats.topArtists.single().plays)
+    }
 }

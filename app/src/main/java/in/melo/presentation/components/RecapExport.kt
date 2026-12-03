@@ -39,6 +39,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import `in`.melo.R
 import `in`.melo.data.RecapItem
+import `in`.melo.data.RecapPeriod
 import `in`.melo.data.RecapStats
 import `in`.melo.ui.theme.ArtworkPalette
 import java.io.File
@@ -47,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 
 /**
  * The nine collected backdrops, by resource name, in the order the deck wears them.
@@ -66,6 +68,32 @@ internal fun recapBackdrop(context: Context, page: Int): Int {
     return context.resources.getIdentifier(name, "drawable", context.packageName)
 }
 
+private var lastBackdrop = 0
+
+/**
+ * The next backdrop for a card that leaves the phone.
+ *
+ * An export moves on to a different picture each time rather than wearing the page it was read from:
+ * a card sent twice should not be the same card twice. Returns 0 when the build carries no artwork,
+ * which is the signal for the painter to draw its own light instead.
+ */
+internal fun recapNextBackdrop(context: Context): Int {
+    val available = BackdropNames.mapNotNull { name ->
+        context.resources.getIdentifier(name, "drawable", context.packageName).takeIf { it != 0 }
+    }
+    if (available.isEmpty()) return 0
+    val pick = available.filter { it != lastBackdrop }.ifEmpty { available }.random()
+    lastBackdrop = pick
+    return pick
+}
+
+/** The layout a window is read as: a month is a dial, a year the poster, everything at once a marquee. */
+internal fun recapLayoutFor(period: RecapPeriod): RecapLayout = when (period) {
+    RecapPeriod.Month -> RecapLayout.Dial
+    RecapPeriod.Year -> RecapLayout.Poster
+    RecapPeriod.All -> RecapLayout.Marquee
+}
+
 
 /**
  * The card's words and colours, read off the deck's own numbers.
@@ -80,7 +108,8 @@ internal suspend fun buildRecapCard(
     palette: ArtworkPalette,
     heroValue: Long,
     heroUnit: String,
-    page: Int = 0,
+    arrangement: RecapLayout = RecapLayout.Poster,
+    surface: RecapGround = RecapGround.Photo,
 ): RecapCardPainter = withContext(Dispatchers.Default) {
     val lead = stats.topArtists.firstOrNull()
     val tracks = stats.topTracks.take(3).toList()
@@ -89,6 +118,18 @@ internal suspend fun buildRecapCard(
     val loaded = (listOfNotNull(lead) + tracks).mapNotNull(RecapItem::artworkUrl)
         .distinct().associateWith { loadArtwork(context, it) }
     fun of(item: RecapItem) = RecapCardItem(item.name, item.plays, item.artworkUrl, loaded[item.artworkUrl])
+    // The dial's ring is the share of the window's plays held by the three tracks its bars go on to
+    // draw — the same finding, told once as an arc and once as lengths.
+    val listed = tracks.sumOf { it.plays }
+    val share = if (stats.plays > 0) (listed * 100f / stats.plays).roundToInt() else 0
+    val cells = listOf(
+        RecapCardStat(
+            formatRecapCount(heroValue),
+            context.getString(if (stats.minutes >= HOURS_FROM_MINUTES) R.string.recap_cell_hours else R.string.recap_cell_minutes),
+        ),
+        RecapCardStat(formatRecapCount(stats.plays.toLong()), context.getString(R.string.recap_cell_plays)),
+        RecapCardStat(formatRecapCount(stats.artists.toLong()), context.getString(R.string.recap_cell_artists)),
+    )
     val data = RecapCardData(
         title = context.getString(R.string.recap_title),
         periodLabel = periodLabel,
@@ -108,7 +149,12 @@ internal suspend fun buildRecapCard(
         warm = 0xFFFFB35C.toInt(),
         ink = palette.onBackground.toArgb(),
         inkDim = palette.onBackgroundVariant.toArgb(),
-        backdropRes = recapBackdrop(context, page),
+        backdropRes = if (surface == RecapGround.Clear) 0 else recapNextBackdrop(context),
+        surface = surface,
+        arrangement = arrangement,
+        ringFraction = if (stats.plays > 0) listed.toFloat() / stats.plays else 0f,
+        ringLabel = context.getString(R.string.recap_ring_share, share),
+        cells = cells,
     )
     RecapCardPainter.build(context, data, CardFaces(context))
 }

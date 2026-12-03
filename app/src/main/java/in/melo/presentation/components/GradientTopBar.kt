@@ -530,7 +530,6 @@ private fun HomeAccountMenuOverlay(
                         )
                         AccountMenuRow(
                             title = stringResource(R.string.history_hub_title),
-                            detail = stringResource(R.string.history_hub_detail),
                             leading = { Icon(MeloIcons.History, contentDescription = null, modifier = Modifier.size(24.dp)) },
                             onClick = {
                                 onDismiss()
