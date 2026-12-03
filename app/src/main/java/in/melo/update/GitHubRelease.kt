@@ -34,7 +34,7 @@ internal data class GitHubRelease(
                 ReleaseApk(name, url, asset.optLong("size", -1), digest?.substringAfter(':')?.lowercase())
             }
             // Never guess between split builds, alternative signing keys or architectures.
-            val expected = "Melo-v${Version.parse(tag)}.apk"
+            val expected = "AHAM-Music-${Version.parse(tag)}.apk"
             val apk = apks.singleOrNull { it.name.equals(expected, ignoreCase = true) }
                 ?: apks.singleOrNull()
             return GitHubRelease(tag, root.optString("body").takeUnless { it == "null" }.orEmpty(), page, apk)

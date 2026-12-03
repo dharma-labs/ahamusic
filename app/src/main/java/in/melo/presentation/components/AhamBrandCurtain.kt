@@ -35,7 +35,7 @@ import kotlinx.coroutines.delay
 import `in`.melo.presentation.utils.observeReducedMotion
 
 /**
- * The cold-start brand moment: अहम्, Music, and the signature, on the same near-black the
+ * The cold-start brand moment: अहम् and Music, on the same near-black the
  * splash holds. It sits under the iris, so the app opens around it, then it fades away
  * and leaves the composition for good. A restore or a rotation never replays it.
  *
@@ -89,14 +89,6 @@ fun AhamBrandCurtain(modifier: Modifier = Modifier) {
                 letterSpacing = 5.sp,
                 modifier = Modifier.padding(top = 16.dp),
             )
-            Text(
-                text = "by Dharmendra",
-                color = SLATE,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                letterSpacing = 0.2.sp,
-                modifier = Modifier.padding(top = 26.dp),
-            )
         }
     }
 }
@@ -105,4 +97,3 @@ private val INK = Color(0xFF0B0B0C)
 private val BONE = Color(0xFFFBF7EF)
 private val HAIRLINE = Color(0xFF2C2C2E)
 private val SILVER = Color(0xFF8E8E93)
-private val SLATE = Color(0xFF6E6E73)

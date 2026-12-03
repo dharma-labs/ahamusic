@@ -454,7 +454,7 @@ internal suspend fun saveToGallery(context: Context, file: File, label: String, 
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                     put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "$directory/Melo")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "$directory/AHAM Music")
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val uri: Uri = resolver.insert(collection, values) ?: error("no row")
@@ -476,7 +476,7 @@ internal suspend fun saveToGallery(context: Context, file: File, label: String, 
                 }
             } else {
                 @Suppress("DEPRECATION")
-                val dir = File(Environment.getExternalStoragePublicDirectory(directory), "Melo")
+                val dir = File(Environment.getExternalStoragePublicDirectory(directory), "AHAM Music")
                 dir.mkdirs()
                 file.copyTo(File(dir, name), overwrite = true)
             }

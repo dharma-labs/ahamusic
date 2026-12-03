@@ -26,7 +26,7 @@ internal object PlaybackDiagnostics : AnalyticsListener {
         val causes = generateSequence<Throwable>(error) { it.cause }.take(8).toList()
         val status = causes.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
         lastError = "$kind:${(error as? PlaybackException)?.errorCodeName.orEmpty()}:${causes.joinToString(">") { it.javaClass.simpleName }}:http=${status ?: 0}"
-        Log.w("MeloAudio", lastError!!)
+        Log.w("AhamAudio", lastError!!)
         // Messages are Melo's own for these types; others may carry addresses.
         val reason = causes.lastOrNull { it is `in`.melo.data.SpotifyFailure || it is `in`.melo.data.youtube.YouTubeFailure }?.let { cause ->
             val status = (cause as? `in`.melo.data.youtube.YouTubeFailure)?.status

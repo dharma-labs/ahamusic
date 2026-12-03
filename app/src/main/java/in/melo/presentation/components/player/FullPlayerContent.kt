@@ -105,10 +105,14 @@ import `in`.melo.presentation.viewmodel.LyricsSearchUiState
 import `in`.melo.presentation.components.subcomps.FetchLyricsDialog
 import `in`.melo.presentation.components.LyricsSheet
 import `in`.melo.data.model.Song
+import `in`.melo.data.model.toMusic
+import `in`.melo.data.youtube.YouTubeMusic
+import `in`.melo.data.youtube.youTubeVideoId
 import `in`.melo.data.preferences.AlbumArtQuality
 import `in`.melo.data.preferences.CarouselStyle
 import `in`.melo.data.preferences.FullPlayerLoadingTweaks
 import `in`.melo.presentation.components.AlbumCarouselSection
+import `in`.melo.presentation.components.MusicVideoSurface
 import `in`.melo.presentation.components.LocalMaterialTheme
 import `in`.melo.presentation.viewmodel.PlayerSheetState
 import `in`.melo.presentation.viewmodel.PlayerViewModel
@@ -426,6 +430,12 @@ fun FullPlayerContent(
     val configuration = LocalConfiguration.current
     val fullBleedCover = appSettings.fullScreenCoverArt && !isLandscape &&
         configuration.screenWidthDp <= configuration.screenHeightDp * FULL_BLEED_MAX_ASPECT
+    // Only a track YouTube Music showed as a video has a picture worth fetching; a song from an
+    // album is an auto-generated still of its own cover, which the player already draws.
+    val musicVideoId = remember(song.id, appSettings.musicVideo) {
+        if (!appSettings.musicVideo) null
+        else song.toMusic().youTubeVideoId?.takeIf(YouTubeMusic::isMusicVideo)
+    }
     val albumCoverSection: @Composable (Modifier) -> Unit = { modifier ->
         FullPlayerAlbumCoverSection(
             fullBleed = fullBleedCover,
@@ -443,6 +453,8 @@ fun FullPlayerContent(
             placeholderOnColor = placeholderOnColor,
             albumArtQuality = albumArtQuality,
             coverMix = appSettings.albumCoverMix,
+            musicVideoId = musicVideoId,
+            videoClock = playerViewModel.videoClock(),
             requestedScrollIndex = pendingCarouselIndex,
             onSongSelected = onAlbumSongSelected,
             onAlbumClick = { albumSong -> playerViewModel.openAlbumOf(albumSong) },
@@ -914,6 +926,9 @@ internal fun FullPlayerAlbumCoverSection(
     /** Runs the cover the screen's width and dissolves its foot, instead of a rounded card. */
     fullBleed: Boolean = false,
     coverMix: Boolean = false,
+    /** A music video's address, when the track is one and the setting is on. */
+    musicVideoId: String? = null,
+    videoClock: `in`.melo.playback.MusicVideoClock? = null,
 ) {
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delayAlbumCarousel
     // A full-screen cover doesn't shrink: that would open bare backdrop down the screen's edges.
@@ -1024,6 +1039,20 @@ internal fun FullPlayerAlbumCoverSection(
                     .then(if (fullBleed) Modifier.artworkBottomFade(floor = { dockProgress(expansionFractionProvider()) }) else Modifier),
                 albumArtQuality = albumArtQuality,
                 coverMix = coverMix,
+            )
+        }
+        // Only while the player is open: collapsed, the cover is what the mini player shows.
+        if (musicVideoId != null && videoClock != null && currentSheetState == PlayerSheetState.EXPANDED) {
+            MusicVideoSurface(
+                videoId = musicVideoId, clock = videoClock,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(carouselHeight)
+                    .graphicsLayer {
+                        scaleX = albumArtScale
+                        scaleY = albumArtScale
+                    }
+                    .then(if (fullBleed) Modifier.artworkBottomFade(floor = { dockProgress(expansionFractionProvider()) }) else Modifier),
             )
         }
     }

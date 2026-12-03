@@ -401,7 +401,7 @@ internal class LosslessUpgrader(
     }
 
     private companion object {
-        const val TAG = "MeloUpgrade"
+        const val TAG = "AhamUpgrade"
         const val DURATION_SETTLE_MS = 8_000L
         const val STEP_MS = 200L
         const val AUDITION_MS = 25_000L

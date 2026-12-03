@@ -373,6 +373,8 @@
     <string name="settings_full_screen_cover_art_subtitle">Étend la pochette jusqu’aux bords du lecteur au lieu d’une carte carrée</string>
     <string name="settings_album_cover_mix_title">Fondu des pochettes</string>
     <string name="settings_album_cover_mix_subtitle">Fond la pochette suivante dans la précédente au changement de titre</string>
+    <string name="settings_music_video_title">Clip vidéo</string>
+    <string name="settings_music_video_subtitle">Diffuse la vidéo du titre par-dessus sa pochette dans le lecteur plein écran, en sourdine et calée sur l’audio</string>
     <string name="settings_full_screen_detail_cover_title">Pochette d’album et de playlist en plein écran</string>
     <string name="settings_full_screen_detail_cover_subtitle">Affiche toute la pochette sur la largeur de la page au lieu d’une bannière recadrée</string>
     <string name="settings_pages_album">Albums et artistes</string>

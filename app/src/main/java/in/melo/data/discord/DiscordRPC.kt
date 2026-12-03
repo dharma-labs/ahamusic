@@ -132,7 +132,7 @@ class DiscordRPC(
     companion object {
         const val PROJECT_URL = ""
         const val DEFAULT_BUTTON_1 = "Listen on YouTube Music"
-        const val DEFAULT_BUTTON_2 = "Visit Melo"
+        const val DEFAULT_BUTTON_2 = "Visit AHAM Music"
 
         fun watchUrl(track: DiscordTrack): String? =
             track.videoId?.let { "https://music.youtube.com/watch?v=$it" }

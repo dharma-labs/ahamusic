@@ -929,7 +929,7 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
             mutableMessage.value = readable(failure)
         } catch (failure: IOException) {
             // Kept for the next connection.
-            android.util.Log.i("MeloLibrary", "Favorite kept for later: ${failure.javaClass.simpleName}")
+            android.util.Log.i("AhamLibrary", "Favorite kept for later: ${failure.javaClass.simpleName}")
         }
     }
 
@@ -2385,7 +2385,7 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
             val rows = try {
                 withContext(Dispatchers.IO) { `in`.melo.data.addons.AddonResolver.search(query) }
             } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) {
-                android.util.Log.w("MeloSearch", "add-ons: ${failure.javaClass.simpleName}")
+                android.util.Log.w("AhamSearch", "add-ons: ${failure.javaClass.simpleName}")
                 emptyList()
             }
             val results = rows.filterNot { (_, row) -> row.isDolbyAtmos }.map { (addon, row) -> addonMusic(addon.id, row) }
@@ -2457,7 +2457,7 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
             // Each source writes on the main thread, so the merges never overlap.
             fun <T> source(name: String, read: suspend () -> T, keep: (T) -> Unit) = launch {
                 val result = try { Result.success(read()) } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) { Result.failure(failure) }
-                android.util.Log.d("MeloSearch", "$name ${android.os.SystemClock.elapsedRealtime() - started} ms ${result.exceptionOrNull()?.let { "${it.javaClass.simpleName} ${it.message}" } ?: "ok"}")
+                android.util.Log.d("AhamSearch", "$name ${android.os.SystemClock.elapsedRealtime() - started} ms ${result.exceptionOrNull()?.let { "${it.javaClass.simpleName} ${it.message}" } ?: "ok"}")
                 result.onSuccess(keep).onFailure { failures += it }
                 pending--
                 publish()

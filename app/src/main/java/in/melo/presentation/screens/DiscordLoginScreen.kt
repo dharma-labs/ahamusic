@@ -167,7 +167,7 @@ fun DiscordLoginScreen(model: MeloModel, navController: NavHostController) {
                         fun harvestToken() {
                             if (captured) return
                             if (attempts >= MAX_TOKEN_ATTEMPTS) {
-                                Log.w("MeloDiscord", "no token in localStorage after $attempts tries")
+                                Log.w("AhamDiscord", "no token in localStorage after $attempts tries")
                                 return
                             }
                             attempts++

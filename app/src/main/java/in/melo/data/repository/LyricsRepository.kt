@@ -129,7 +129,7 @@ class LyricsRepository(context: Context) {
     }
 
     private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
-        client.newCall(Request.Builder().url(url).header("User-Agent", "Melo").build()).execute().use { response ->
+        client.newCall(Request.Builder().url(url).header("User-Agent", "AHAM").build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             response.body?.string() ?: throw IOException("empty")
         }

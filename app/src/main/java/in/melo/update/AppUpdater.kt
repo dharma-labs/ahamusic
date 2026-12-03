@@ -266,7 +266,7 @@ internal class AppUpdater private constructor(context: Context) {
     }
 
     private fun request(url: String) = Request.Builder().url(url)
-        .header("User-Agent", "Melo/${BuildConfig.VERSION_NAME}")
+        .header("User-Agent", "AHAM-Music/${BuildConfig.VERSION_NAME}")
 
     companion object {
         private const val MAX_APK_BYTES = 512L * 1024 * 1024

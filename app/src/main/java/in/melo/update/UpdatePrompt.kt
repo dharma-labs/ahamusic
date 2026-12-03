@@ -101,7 +101,7 @@ internal fun UpdatePrompt() {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
                 .putExtra(Intent.EXTRA_RETURN_RESULT, true)
-            intent.clipData = ClipData.newRawUri("Melo update", uri)
+            intent.clipData = ClipData.newRawUri("AHAM update", uri)
             installer.launch(intent)
         } catch (_: Exception) { updater.installerFailed() }
     }
@@ -253,7 +253,7 @@ private fun ReleaseCard(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Melo $version",
+                text = "AHAM Music $version",
                 color = colors.label,
                 fontSize = 28.sp,
                 lineHeight = 32.sp,

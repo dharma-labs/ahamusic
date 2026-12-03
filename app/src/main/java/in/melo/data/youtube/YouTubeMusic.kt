@@ -34,16 +34,22 @@ class YouTubeFailure(message: String, val status: String? = null) : IOException(
 data class YouTubePage(val tracks: List<Music>, val next: String? = null)
 data class YouTubePlaylist(val id: String, val title: String, val imageUrl: String?, val tracks: List<Music>)
 
-/** One audio format of a video, as the player endpoint describes it. */
+/** One format of a video, as the player endpoint describes it. [height] is set only for pictures. */
 internal data class YouTubeFormat(
     val itag: Int, val url: String?, val signatureCipher: String?, val mimeType: String,
-    val bitrate: Long, val contentLength: Long, val sampleRate: Int,
+    val bitrate: Long, val contentLength: Long, val sampleRate: Int, val height: Int = 0,
 )
 
 /** A resolved address: valid for a few hours, and only with the user agent of the client that obtained it. */
 internal data class YouTubeStream(
     val videoId: String, val url: String, val userAgent: String, val client: String,
     val contentLength: Long, val mimeType: String, val bitrate: Long, val sampleRate: Int, val expiresAtMs: Long,
+)
+
+/** The picture of a music video, asked for on its own: the song it plays under comes from [YouTubeStream]. */
+internal data class YouTubeVideo(
+    val videoId: String, val url: String, val userAgent: String, val client: String,
+    val mimeType: String, val height: Int, val expiresAtMs: Long,
 )
 
 /**
@@ -61,6 +67,9 @@ object YouTubeMusic {
         .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).callTimeout(30, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true).build()
     private val streams = HashMap<String, YouTubeStream>()
+    private val videos = HashMap<String, YouTubeVideo>()
+    /** Tracks whose rows YouTube Music labelled as videos rather than auto-generated songs. */
+    private val musicVideos = HashSet<String>()
     private var playerJs: Pair<String, String>? = null
     private val decipher by lazy { YouTubeDecipher(checkNotNull(app)) }
 
@@ -230,13 +239,13 @@ object YouTubeMusic {
             .build()
         val started = android.os.SystemClock.elapsedRealtime()
         val call = try { http.newCall(request).execute() } catch (failure: IOException) {
-            android.util.Log.d("MeloSearch", "ytm $endpoint failed after ${android.os.SystemClock.elapsedRealtime() - started}ms ${failure.javaClass.simpleName}")
+            android.util.Log.d("AhamSearch", "ytm $endpoint failed after ${android.os.SystemClock.elapsedRealtime() - started}ms ${failure.javaClass.simpleName}")
             throw failure
         }
         call.use { response ->
             val headersMs = android.os.SystemClock.elapsedRealtime() - started
             if (!response.isSuccessful) {
-                android.util.Log.d("MeloSearch", "ytm $endpoint ${response.code} after ${headersMs}ms")
+                android.util.Log.d("AhamSearch", "ytm $endpoint ${response.code} after ${headersMs}ms")
                 throw YouTubeFailure("YouTube Music answered ${response.code}.", response.code.toString())
             }
             val json = JSONObject(response.body?.string().orEmpty())
@@ -252,6 +261,7 @@ object YouTubeMusic {
 
     @Synchronized internal fun forgetStream(videoId: String) {
         streams.keys.removeAll { it == videoId || it.startsWith("$videoId$CAPPED") }
+        videos.remove(videoId)
     }
 
     /**
@@ -300,6 +310,45 @@ object YouTubeMusic {
         }
         throw (last as? YouTubeFailure) ?: YouTubeFailure("No audio format could be opened.", "NO_AUDIO_FORMAT")
     }
+
+    /**
+     * The picture of a music video: the tallest video-only format at or under [maxHeight], asked for
+     * on its own so the audio path is untouched. Null for a track with no picture to show, which is
+     * every song that is not a video, and for anything the clients refuse.
+     */
+    internal fun videoStream(videoId: String, maxHeight: Int): YouTubeVideo? {
+        synchronized(this) {
+            videos[videoId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() + STREAM_MARGIN_MS }?.let { return it }
+        }
+        val (response, client) = runCatching { playerWithFallback(videoId, YouTubeClient.entries.toList()) }.getOrNull()
+            ?: return null
+        val formats = videoFormats(response)
+        if (formats.isEmpty()) return null
+        val js = if (formats.any { it.url == null }) runCatching { playerScript(videoId) }.getOrNull() else null
+        // Tallest first, and at the same height the codec every phone can decode.
+        val ladder = compareByDescending<YouTubeFormat> { it.height }.thenByDescending { !it.mimeType.contains("av01") }
+        for (format in formats.sortedWith(ladder)) {
+            if (format.height > maxHeight && formats.any { it.height in 1..maxHeight }) continue
+            val url = runCatching { format.url ?: decipher.playableUrl(format, js) }
+                .getOrNull()?.takeIf(String::isNotBlank) ?: continue
+            val expires = url.toHttpUrlOrNull()?.queryParameter("expire")?.toLongOrNull()?.times(1000)
+                ?: (System.currentTimeMillis() + DEFAULT_LIFETIME_MS)
+            val resolved = YouTubeVideo(videoId, url, client.userAgent, client.clientName, format.mimeType, format.height, expires)
+            synchronized(this) { videos[videoId] = resolved }
+            return resolved
+        }
+        return null
+    }
+
+    /** A row YouTube Music labelled a video rather than an auto-generated song: worth a picture. */
+    internal fun rememberMusicVideo(videoId: String) {
+        synchronized(this) {
+            if (musicVideos.size >= MUSIC_VIDEO_MEMORY) musicVideos.clear()
+            musicVideos += videoId
+        }
+    }
+
+    fun isMusicVideo(videoId: String): Boolean = synchronized(this) { videoId in musicVideos }
 
     /** After the CDN refused an address, the anonymous identity that obtained it is the likely cause. */
     internal fun renewIdentity() {
@@ -379,6 +428,7 @@ object YouTubeMusic {
     }.getOrNull()
 
     private const val KEY_VISITOR = "visitor"
+    private const val MUSIC_VIDEO_MEMORY = 4096
     private const val MIN_BLOCK_MS = 15_000L
     private const val MAX_BLOCK_MS = 120_000L
     private const val MAX_BLOCK_WAIT_MS = 5_000L
@@ -471,11 +521,22 @@ internal fun parseTrackRow(renderer: JSONObject): Music? {
     val thumbnails = renderer.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")
         ?.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
     val image = thumbnails?.optJSONObject(thumbnails.length() - 1)?.optString("url")?.takeIf(String::isNotBlank)
+    if (texts.firstOrNull() == "Video" || isVideoEndpoint(renderer)) YouTubeMusic.rememberMusicVideo(videoId)
     return Music(
         id = YTM_TRACK_PREFIX + videoId, title = title, subtitle = artist, kind = MusicKind.Track,
         imageUrl = largestYouTubeImage(image, videoId), durationMs = duration?.let(::durationMs) ?: 0,
         album = if (albumIndex >= 0) texts[albumIndex] else "",
     )
+}
+
+/** YouTube Music's own mark of a video row: a watch link that is not an auto-generated song. */
+private fun isVideoEndpoint(renderer: JSONObject): Boolean {
+    var type = ""
+    walkJson(renderer) { node ->
+        node.optJSONObject("watchEndpointMusicSupportedConfigs")?.optJSONObject("watchEndpointMusicConfig")
+            ?.optString("musicVideoType")?.takeIf(String::isNotBlank)?.let { type = it }
+    }
+    return type.isNotBlank() && type != "MUSIC_VIDEO_TYPE_ATV"
 }
 
 private fun pageType(run: JSONObject): String? = run.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")
@@ -545,6 +606,28 @@ internal fun audioFormats(response: JSONObject): List<YouTubeFormat> {
             sampleRate = format.optString("audioSampleRate").toIntOrNull() ?: 0,
         )
     }
+}
+
+/**
+ * Formats carrying a picture. A video-only track is the point: a muxed one comes with sound the
+ * second player then has to be told to ignore, so the adaptive list is used when it has anything.
+ */
+internal fun videoFormats(response: JSONObject): List<YouTubeFormat> {
+    val data = response.optJSONObject("streamingData") ?: return emptyList()
+    fun of(array: org.json.JSONArray?): List<YouTubeFormat> =
+        (0 until (array?.length() ?: 0)).mapNotNull { array?.optJSONObject(it) }
+            .filter { it.optString("mimeType").startsWith("video/") }
+            .map { format ->
+                YouTubeFormat(
+                    itag = format.optInt("itag"), url = format.optString("url").takeIf(String::isNotBlank),
+                    signatureCipher = format.optString("signatureCipher").takeIf(String::isNotBlank)
+                        ?: format.optString("cipher").takeIf(String::isNotBlank),
+                    mimeType = format.optString("mimeType"), bitrate = format.optLong("bitrate"),
+                    contentLength = format.optString("contentLength").toLongOrNull() ?: -1,
+                    sampleRate = 0, height = format.optInt("height"),
+                )
+            }
+    return of(data.optJSONArray("adaptiveFormats")).ifEmpty { of(data.optJSONArray("formats")) }
 }
 
 /** Highest bitrate first; formats with a known length come first, since the player can then seek and cache them. */

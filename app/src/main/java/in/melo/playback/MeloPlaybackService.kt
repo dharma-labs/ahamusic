@@ -266,7 +266,7 @@ class MeloPlaybackService : MediaSessionService() {
         val id = player.currentMediaItem?.mediaId
         val gain = if (!enabled || id == null) null else TrackLoudness.gainDb(this, id)
         val factor = if (gain == null) 1f else TrackLoudness.linear(gain)
-        if (factor != sink.factor) android.util.Log.i("MeloAudio", "normalization enabled=$enabled gain=${gain?.let { "%.1f".format(it) }}dB volume=${"%.2f".format(factor)}")
+        if (factor != sink.factor) android.util.Log.i("AhamAudio", "normalization enabled=$enabled gain=${gain?.let { "%.1f".format(it) }}dB volume=${"%.2f".format(factor)}")
         sink.factor = factor
         AudioPipeline.update { it.copy(normalizationGainDb = gain?.coerceAtMost(0f)) }
     }

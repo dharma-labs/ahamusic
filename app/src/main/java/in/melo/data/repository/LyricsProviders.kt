@@ -138,7 +138,7 @@ internal class LyricsProviders(private val client: OkHttpClient) {
 
     private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            client.newCall(Request.Builder().url(url).header("User-Agent", "Melo").header("Accept", "application/json").build())
+            client.newCall(Request.Builder().url(url).header("User-Agent", "AHAM").header("Accept", "application/json").build())
                 .execute().use { response -> if (response.isSuccessful) response.body?.string() else null }
         }.getOrNull()
     }

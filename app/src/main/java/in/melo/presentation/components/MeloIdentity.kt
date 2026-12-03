@@ -53,8 +53,7 @@ fun MeloRecord(modifier: Modifier = Modifier) {
 
 @Composable
 fun MeloWordmark(modifier: Modifier = Modifier) {
-    // The lockup is a dot-matrix wordmark, in the spirit of Nothing's type. The signature
-    // sits under it in the same face, one step smaller, so the page says whose app this is.
+    // The lockup is a dot-matrix wordmark, in the spirit of Nothing's type.
     Column(modifier) {
         Text(
             text = stringResource(R.string.aham_lockup),
@@ -62,14 +61,6 @@ fun MeloWordmark(modifier: Modifier = Modifier) {
             fontFamily = `in`.melo.ui.theme.DotMatrixFamily,
             fontSize = 20.sp, lineHeight = 23.sp,
             fontWeight = FontWeight.Bold, letterSpacing = 2.sp, maxLines = 1,
-        )
-        Text(
-            text = stringResource(R.string.aham_signature),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontFamily = `in`.melo.ui.theme.DotMatrixFamily,
-            fontSize = 9.sp, lineHeight = 12.sp,
-            fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, maxLines = 1,
-            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }

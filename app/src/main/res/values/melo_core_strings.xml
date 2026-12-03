@@ -373,6 +373,8 @@
     <string name="settings_full_screen_cover_art_subtitle">Runs the cover to the edges of the player instead of a square card</string>
     <string name="settings_album_cover_mix_title">Album cover mix</string>
     <string name="settings_album_cover_mix_subtitle">Blends the next cover into the last when the track changes</string>
+    <string name="settings_music_video_title">Music video</string>
+    <string name="settings_music_video_subtitle">Runs the video of a song over its cover in the full player, muted and in step with the audio</string>
     <string name="settings_full_screen_detail_cover_title">Full-screen album and playlist cover</string>
     <string name="settings_full_screen_detail_cover_subtitle">Shows the whole cover across the page instead of a cropped banner</string>
     <string name="settings_pages_album">Albums and artists</string>

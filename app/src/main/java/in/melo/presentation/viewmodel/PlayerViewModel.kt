@@ -332,6 +332,8 @@ class PlayerViewModel(val model: MeloModel, private val scope: CoroutineScope) {
     // Transport ---------------------------------------------------------------------------------
     private val casting: Boolean get() = cast.isRemotePlaybackActive.value
     fun playPause() = if (casting) cast.togglePlayback() else model.player.toggle()
+    /** The music's clock, handed to the video surface that has to keep its picture in step. */
+    fun videoClock(): `in`.melo.playback.MusicVideoClock = model.player.videoClock()
     /** How many tracks the user queued after the current one, for the queue's sections. */
     val queuedCount: StateFlow<Int> = model.player.state.map { it.queuedCount }.distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, 0)

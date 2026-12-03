@@ -40,6 +40,11 @@ data class Playback(
     val contextTailId: String? = null,
 ) { val track: Music? get() = queue.getOrNull(index) }
 
+/** What the music is doing, read whenever a video has to keep step with it. */
+class MusicVideoClock(
+    val position: () -> Long, val speed: () -> Float, val playing: () -> Boolean,
+)
+
 /** Outlives the activity, like the playback service whose queue it describes. */
 private object ShuffleMemory {
     var enabled = false
@@ -293,6 +298,15 @@ class SpotifyPlayer(context: Context, scope: CoroutineScope) : AutoCloseable {
     }
     /** The whole context and the position of the current track in it. */
     fun context(): Pair<List<Music>, Int> = (before + queue) + after to before.size + mutableState.value.index
+    /**
+     * The music's own clock, handed to the second, muted player that keeps a video's picture in step
+     * with it. Asked a few times a second, so it reads the controller instead of mirroring state.
+     */
+    fun videoClock(): MusicVideoClock = MusicVideoClock(
+        position = { controller?.currentPosition ?: -1L },
+        speed = { controller?.playbackParameters?.speed ?: 1f },
+        playing = { controller?.isPlaying == true },
+    )
     /** Keeps a margin of tracks on both sides of the current one, and the player small. */
     private fun refill(player: Player) {
         val count = player.mediaItemCount

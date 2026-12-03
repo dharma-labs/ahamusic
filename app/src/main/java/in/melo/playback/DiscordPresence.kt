@@ -207,7 +207,7 @@ internal class DiscordPresence(
     }
 
     private companion object {
-        const val TAG = "MeloDiscord"
+        const val TAG = "AhamDiscord"
         const val TEARDOWN_TIMEOUT_MS = 2_000L
     }
 }

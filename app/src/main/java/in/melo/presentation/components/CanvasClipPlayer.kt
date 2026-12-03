@@ -70,7 +70,7 @@ internal fun CanvasClipPlayer(clip: CanvasArtwork, modifier: Modifier = Modifier
 }
 
 /** Scales the frame to cover the view, centred, rather than stretching it to the view's shape. */
-private fun TextureView.cropTo(video: VideoSize) {
+internal fun TextureView.cropTo(video: VideoSize) {
     val viewW = width.toFloat()
     val viewH = height.toFloat()
     if (viewW <= 0f || viewH <= 0f || video.width <= 0 || video.height <= 0) return

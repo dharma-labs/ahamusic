@@ -318,6 +318,13 @@ private fun AppearanceSettings(model: MeloModel, navController: NavHostControlle
                 { value -> update { it.copy(albumCoverMix = value) } },
                 leadingIcon = { Icon(MeloIcons.Album, null, tint = MaterialTheme.colorScheme.secondary) },
             )
+            SwitchSettingItem(
+                stringResource(R.string.settings_music_video_title),
+                stringResource(R.string.settings_music_video_subtitle),
+                s.musicVideo,
+                { value -> update { it.copy(musicVideo = value) } },
+                leadingIcon = { Icon(MeloIcons.PlayCircle, null, tint = MaterialTheme.colorScheme.secondary) },
+            )
             if (s.playerArtworkGradient) {
                 ThemeSelectorItem(
                     label = stringResource(R.string.settings_player_backdrop_title),
@@ -637,7 +644,7 @@ private fun DiagnosticsSettings(model: MeloModel, navController: NavHostControll
             onPrimaryAction = {
                 val text = report ?: return@ActionSettingsItem
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "Melo diagnostic report")
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "AHAM diagnostic report")
                     .putExtra(android.content.Intent.EXTRA_TEXT, text)
                 context.startActivity(android.content.Intent.createChooser(send, chooser))
             },
@@ -645,7 +652,7 @@ private fun DiagnosticsSettings(model: MeloModel, navController: NavHostControll
             onSecondaryAction = {
                 val text = report ?: return@ActionSettingsItem
                 context.getSystemService(android.content.ClipboardManager::class.java)
-                    ?.setPrimaryClip(android.content.ClipData.newPlainText("Melo diagnostic report", text))
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("AHAM diagnostic report", text))
                 Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
             },
             enabled = report != null,

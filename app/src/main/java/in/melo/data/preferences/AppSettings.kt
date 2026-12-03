@@ -25,6 +25,8 @@ data class AppSettings(
     val fullScreenCoverArt: Boolean = true,
     /** The next cover dissolves in over the last when the track changes, instead of sliding in. */
     val albumCoverMix: Boolean = true,
+    /** While a YouTube Music video plays, its picture runs muted over the cover in the full player. */
+    val musicVideo: Boolean = true,
     /** Album and playlist pages show the whole cover as a full-width square instead of a cropped banner. */
     val fullScreenDetailCover: Boolean = false,
     /** Plays a queued track from the first add-on holding the same recording, instead of YouTube Music. */
@@ -152,7 +154,8 @@ data class AppSettings(
         .put("disableBlur", disableBlur).put("ambientBackground", ambientBackground).put("showScrollbar", showScrollbar).put("playerTheme", playerTheme)
         .put("playerArtworkGradient", playerArtworkGradient)
         .put("detailPageTint", detailPageTint)
-        .put("fullScreenCoverArt", fullScreenCoverArt).put("albumCoverMix", albumCoverMix).put("fullScreenDetailCover", fullScreenDetailCover)
+        .put("fullScreenCoverArt", fullScreenCoverArt).put("albumCoverMix", albumCoverMix).put("musicVideo", musicVideo)
+        .put("fullScreenDetailCover", fullScreenDetailCover)
         .put("directSourceStream", directSourceStream).put("addonLengthToleranceSec", addonLengthToleranceSec)
         .put("losslessUpgrade", losslessUpgrade)
         .put("playerBackdropStyle", playerBackdropStyle).put("playerProgressStyle", playerProgressStyle)
@@ -238,6 +241,7 @@ data class AppSettings(
                 detailPageTint = json.optBoolean("detailPageTint", d.detailPageTint),
                 fullScreenCoverArt = json.optBoolean("fullScreenCoverArt", d.fullScreenCoverArt),
                 albumCoverMix = json.optBoolean("albumCoverMix", d.albumCoverMix),
+                musicVideo = json.optBoolean("musicVideo", d.musicVideo),
                 fullScreenDetailCover = json.optBoolean("fullScreenDetailCover", d.fullScreenDetailCover),
                 directSourceStream = json.optBoolean("directSourceStream", d.directSourceStream),
                 addonLengthToleranceSec = json.optInt("addonLengthToleranceSec", d.addonLengthToleranceSec).coerceIn(1, 15),

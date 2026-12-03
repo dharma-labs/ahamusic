@@ -165,7 +165,7 @@ internal class AddonMediaSource(
     }
 
     private companion object {
-        const val TAG = "MeloAddons"
+        const val TAG = "AhamAddons"
         /** Past this, the add-on is treated as not holding the track and the fallback plays. */
         const val RESOLVE_BUDGET_MS = 12_000L
     }
