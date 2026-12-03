@@ -8,6 +8,14 @@
  */
 package `in`.melo.presentation.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,19 +68,24 @@ import `in`.melo.MeloModel
 import `in`.melo.data.RecapItem
 import `in`.melo.data.RecapPeriod
 import `in`.melo.data.RecapStats
+import `in`.melo.presentation.components.AhamScenery
 import `in`.melo.presentation.components.MeloButton
 import `in`.melo.presentation.components.MeloButtonSize
 import `in`.melo.presentation.components.MeloButtonStyle
 import `in`.melo.presentation.components.MeloIconButton
 import `in`.melo.presentation.components.MeloPageScaffold
 import `in`.melo.presentation.components.RecapExportCard
+import `in`.melo.presentation.components.formatRecapCount
 import `in`.melo.presentation.components.meloPageBarColors
 import `in`.melo.presentation.components.recapCardCapture
-import `in`.melo.presentation.components.recapHero
+import `in`.melo.presentation.components.recapHeroValue
 import `in`.melo.presentation.components.recapPersonaBand
 import `in`.melo.presentation.components.recapPx
+import `in`.melo.presentation.components.recapScenery
+import `in`.melo.presentation.components.recapTint
 import `in`.melo.presentation.components.shareRecapCard
 import `in`.melo.presentation.icons.MeloIcons
+import `in`.melo.presentation.utils.LocalReducedMotion
 import `in`.melo.ui.glass.MeloAlertDialog
 import `in`.melo.ui.glass.MeloSegmentedControl
 import `in`.melo.ui.theme.ArtworkPalette
@@ -80,6 +94,7 @@ import `in`.melo.ui.theme.GoogleSansRounded
 import `in`.melo.ui.theme.MeloLayout
 import `in`.melo.ui.theme.rememberArtworkPalette
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val Periods = listOf(RecapPeriod.Month, RecapPeriod.Year, RecapPeriod.All)
@@ -199,7 +214,7 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
                         pageSpacing = MeloLayout.Space3,
                         beyondViewportPageCount = 1,
                     ) { page ->
-                        RecapStoryPage(page, current, periodLabel, palette) { url, done ->
+                        RecapStoryPage(page, current, periodLabel, palette, pager.currentPage == page) { url, done ->
                             if (done) settled = settled + url
                         }
                     }
@@ -248,16 +263,17 @@ private fun RecapStoryPage(
     stats: RecapStats,
     periodLabel: String,
     palette: ArtworkPalette,
+    active: Boolean,
     onArtworkState: (String, Boolean) -> Unit,
 ) {
-    val hero = recapHero(stats)
+    val hero = recapHeroValue(stats)
     val band = stats.persona?.let { stringResource(R.string.recap_persona, recapPersonaBand(it)) }
-    RecapPanel(palette) {
+    RecapPanel(page, palette, active) {
         when (page) {
             0 -> {
                 StoryKicker(periodLabel, palette)
                 Spacer(Modifier.height(MeloLayout.Space8))
-                StoryFigure(hero.first, hero.second, palette)
+                StoryFigure(hero.first, hero.second, palette, active)
                 Spacer(Modifier.height(MeloLayout.Space6))
                 Text(
                     stringResource(R.string.recap_plays, stats.plays) + " · " +
@@ -287,12 +303,12 @@ private fun RecapStoryPage(
                 }
                 Spacer(Modifier.weight(1f))
             }
-            2 -> StoryList(stringResource(R.string.recap_top_artists), stats.topArtists, palette, onArtworkState)
-            3 -> StoryList(stringResource(R.string.recap_top_tracks), stats.topTracks, palette, onArtworkState)
+            2 -> StoryList(stringResource(R.string.recap_top_artists), stats.topArtists, palette, active, onArtworkState)
+            3 -> StoryList(stringResource(R.string.recap_top_tracks), stats.topTracks, palette, active, onArtworkState)
             else -> {
                 StoryKicker(stringResource(R.string.recap_in_short), palette)
                 Spacer(Modifier.height(MeloLayout.Space6))
-                StoryFigure(hero.first, hero.second, palette)
+                StoryFigure(hero.first, hero.second, palette, active)
                 Spacer(Modifier.height(MeloLayout.Space6))
                 stats.topArtists.firstOrNull()?.let {
                     StoryLine(stringResource(R.string.recap_number_one), it.name, it.plays, palette)
@@ -308,15 +324,92 @@ private fun RecapStoryPage(
     }
 }
 
+/**
+ * The card a finding sits on: a scene of drawn light behind it, lifting into place when the deck
+ * reaches it. The scene breathes while the page is the one being read and holds still off-screen.
+ */
 @Composable
-private fun RecapPanel(palette: ArtworkPalette, content: @Composable ColumnScope.() -> Unit) {
+private fun RecapPanel(
+    page: Int,
+    palette: ArtworkPalette,
+    active: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val shape = MeloLayout.CardShape
-    Column(
-        Modifier.fillMaxSize().padding(MeloLayout.Space2).clip(shape)
-            .background(Brush.verticalGradient(listOf(palette.elevated, palette.background)))
-            .border(1.dp, palette.divider, shape)
-            .padding(MeloLayout.Space6),
-    ) { content() }
+    val tint = recapTint(palette)
+    val reduced = LocalReducedMotion.current
+    val drift = if (active && !reduced) {
+        val transition = rememberInfiniteTransition(label = "recapDrift")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 6.2832f,
+            animationSpec = infiniteRepeatable(tween(26000, easing = LinearEasing), RepeatMode.Restart),
+            label = "recapPhase",
+        ).value
+    } else {
+        0f
+    }
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        if (reduced) {
+            appear.snapTo(1f)
+        } else {
+            appear.snapTo(0f)
+            appear.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        }
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(MeloLayout.Space2)
+            .clip(shape)
+            .background(palette.background),
+    ) {
+        AhamScenery(recapScenery(page), tint, seed = page * 977L, drift = drift, modifier = Modifier.matchParentSize())
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            palette.background.copy(alpha = 0.30f),
+                            palette.background.copy(alpha = 0.56f),
+                            palette.background.copy(alpha = 0.86f),
+                        ),
+                    ),
+                ),
+        )
+        Box(Modifier.matchParentSize().border(1.dp, palette.divider, shape))
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(MeloLayout.Space6)
+                .graphicsLayer {
+                    alpha = appear.value
+                    translationY = (1f - appear.value) * 22.dp.toPx()
+                    val s = 0.97f + 0.03f * appear.value
+                    scaleX = s
+                    scaleY = s
+                },
+        ) { content() }
+    }
+}
+
+/** A row of a list, lifting in a beat after the rows above it. */
+@Composable
+private fun recapStagger(index: Int, active: Boolean): Modifier {
+    if (!active || LocalReducedMotion.current) return Modifier
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        a.snapTo(0f)
+        delay(index * 70L)
+        a.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+    }
+    return Modifier.graphicsLayer {
+        alpha = a.value
+        translationY = (1f - a.value) * 16.dp.toPx()
+    }
 }
 
 @Composable
@@ -324,11 +417,22 @@ private fun StoryKicker(text: String, palette: ArtworkPalette) {
     Text(text, fontFamily = DotMatrixFamily, color = palette.accent, fontSize = 20.sp)
 }
 
+/** The figure a card leads with, counting up to itself when the deck arrives. */
 @Composable
-private fun StoryFigure(value: String, label: String, palette: ArtworkPalette) {
+private fun StoryFigure(value: Long, label: String, palette: ArtworkPalette, active: Boolean) {
+    val reduced = LocalReducedMotion.current
+    val progress = if (!active || reduced) 1f else {
+        val a = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            a.snapTo(0f)
+            a.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+        }
+        a.value
+    }
     Column {
         Text(
-            value, fontFamily = GoogleSansRounded, fontWeight = FontWeight.Bold, color = palette.onBackground,
+            formatRecapCount((value * progress).toLong()),
+            fontFamily = GoogleSansRounded, fontWeight = FontWeight.Bold, color = palette.onBackground,
             fontSize = 64.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Text(label, color = palette.onBackgroundVariant, fontSize = 16.sp)
@@ -350,13 +454,16 @@ private fun StoryLine(kicker: String, value: String, plays: Int, palette: Artwor
 }
 
 @Composable
-private fun StoryList(label: String, items: List<RecapItem>, palette: ArtworkPalette, onArtworkState: (String, Boolean) -> Unit) {
+private fun StoryList(label: String, items: List<RecapItem>, palette: ArtworkPalette, active: Boolean, onArtworkState: (String, Boolean) -> Unit) {
     StoryKicker(label, palette)
     Spacer(Modifier.height(MeloLayout.Space5))
     if (items.isEmpty()) Text(stringResource(R.string.recap_empty), color = palette.onBackgroundVariant, fontSize = 16.sp)
     items.forEachIndexed { index, item ->
         Row(
-            Modifier.fillMaxWidth().padding(vertical = MeloLayout.Space3),
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = MeloLayout.Space3)
+                .then(recapStagger(index, active)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(MeloLayout.Space4),
         ) {

@@ -375,6 +375,8 @@
     <string name="settings_album_cover_mix_subtitle">Blends the next cover into the last when the track changes</string>
     <string name="settings_music_video_title">Music video</string>
     <string name="settings_music_video_subtitle">Runs the video of a song over its cover in the full player, muted and in step with the audio</string>
+    <string name="video_full">Show the video across the screen</string>
+    <string name="video_split">Return the video to its pane</string>
     <string name="settings_full_screen_detail_cover_title">Full-screen album and playlist cover</string>
     <string name="settings_full_screen_detail_cover_subtitle">Shows the whole cover across the page instead of a cropped banner</string>
     <string name="settings_pages_album">Albums and artists</string>
@@ -406,6 +408,9 @@
     <string name="history_clear">Clear Aham history</string>
     <string name="history_clear_message">Removes the plays recorded on this device. Spotify\'s own history is not changed.</string>
     <string name="history_clear_confirm">Clear</string>
+    <string name="history_hub_title">History</string>
+    <string name="history_hub_detail">Listening history and AHAM RECAP</string>
+    <string name="history_hub_note">Both are counted on this phone. Nothing is uploaded to work them out.</string>
     <string name="login_optional">Optional</string>
     <!-- Google account and YouTube Music playlists -->
     <string name="action_ok">OK</string>

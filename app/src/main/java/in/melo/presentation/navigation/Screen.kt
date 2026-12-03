@@ -16,6 +16,7 @@ sealed class Screen(val route: String) {
     object Settings : Screen("settings")
     object Equalizer : Screen("equalizer")
     object History : Screen("history")
+    object ListeningHistory : Screen("listening_history")
     object AhamRecap : Screen("aham_recap")
     object GoogleSignIn : Screen("google_sign_in")
     object DiscordLogin : Screen("discord_login")

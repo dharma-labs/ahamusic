@@ -82,3 +82,16 @@ internal fun TextureView.cropTo(video: VideoSize) {
     val sy = videoH * cover / viewH
     setTransform(Matrix().apply { setScale(sx, sy, viewW / 2f, viewH / 2f) })
 }
+
+/** The whole frame inside the view, with bars where the view is a different shape from the video. */
+internal fun TextureView.letterboxTo(video: VideoSize) {
+    val viewW = width.toFloat()
+    val viewH = height.toFloat()
+    if (viewW <= 0f || viewH <= 0f || video.width <= 0 || video.height <= 0) return
+    val videoW = video.width * video.pixelWidthHeightRatio
+    val videoH = video.height.toFloat()
+    val contain = minOf(viewW / videoW, viewH / videoH)
+    val sx = videoW * contain / viewW
+    val sy = videoH * contain / viewH
+    setTransform(Matrix().apply { setScale(sx, sy, viewW / 2f, viewH / 2f) })
+}

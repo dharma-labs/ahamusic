@@ -26,6 +26,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.Brush
 import `in`.melo.presentation.components.artworkBottomFade
 import androidx.compose.foundation.clickable
@@ -93,10 +94,13 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.util.UnstableApi
 import `in`.melo.R
 import `in`.melo.presentation.components.CastBottomSheet
+import `in`.melo.presentation.components.MeloIconButton
+import `in`.melo.ui.theme.MeloLayout
 import `in`.melo.utils.LyricsUtils
 import `in`.melo.utils.LyricsImportValidationResult
 import `in`.melo.utils.LyricsImportSecurity
@@ -120,6 +124,7 @@ import `in`.melo.presentation.viewmodel.PlayerSheetState
 import `in`.melo.presentation.viewmodel.PlayerViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
@@ -432,6 +437,20 @@ fun FullPlayerContent(
     val configuration = LocalConfiguration.current
     val fullBleedCover = appSettings.fullScreenCoverArt && !isLandscape &&
         configuration.screenWidthDp <= configuration.screenHeightDp * FULL_BLEED_MAX_ASPECT
+    // Landscape video: split by default, one button to take the screen, and the deck over the
+    // picture only for as long as it takes to press play.
+    var videoFullBleed by rememberSaveable { mutableStateOf(false) }
+    var chromeVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(videoFullBleed, chromeVisible, song.id) {
+        if (!videoFullBleed) {
+            chromeVisible = true
+            return@LaunchedEffect
+        }
+        if (chromeVisible) {
+            delay(CHROME_AUTOHIDE_MS)
+            chromeVisible = false
+        }
+    }
     // A track YouTube Music already served as a video carries its own address. Everything else a
     // song is played from — a file on the phone, a match from another catalogue — is looked up on
     // the videos shelf by title and artist, once, and the answer kept on the device.
@@ -465,8 +484,9 @@ fun FullPlayerContent(
             placeholderOnColor = placeholderOnColor,
             albumArtQuality = albumArtQuality,
             coverMix = appSettings.albumCoverMix,
-            musicVideoId = musicVideoId,
-            videoClock = playerViewModel.videoClock(),
+            musicVideoId = if (isLandscape) null else musicVideoId,
+            videoClock = if (isLandscape) null else playerViewModel.videoClock(),
+            videoActive = !showLyricsSheet,
             requestedScrollIndex = pendingCarouselIndex,
             onSongSelected = onAlbumSongSelected,
             onAlbumClick = { albumSong -> playerViewModel.openAlbumOf(albumSong) },
@@ -787,12 +807,37 @@ fun FullPlayerContent(
                 .graphicsLayer { alpha = contentAlpha }
         ) {
             if (isLandscape) {
+                val stageVideo = musicVideoId.takeIf { appSettings.musicVideo && currentSheetState == PlayerSheetState.EXPANDED }
+                val stage: (@Composable (Modifier, Boolean) -> Unit)?
+                if (stageVideo == null) {
+                    stage = null
+                } else {
+                    val clock = playerViewModel.videoClock()
+                    val section: @Composable (Modifier, Boolean) -> Unit = { modifier, bleed ->
+                        MusicVideoStage(
+                            videoId = stageVideo,
+                            clock = clock,
+                            fullBleed = bleed,
+                            active = !showLyricsSheet,
+                            onToggleFullBleed = {
+                                videoFullBleed = !videoFullBleed
+                                chromeVisible = true
+                            },
+                            modifier = modifier,
+                        )
+                    }
+                    stage = section
+                }
                 FullPlayerLandscapeContent(
                     paddingValues = paddingValues,
                     albumCoverSection = albumCoverSection,
                     songMetadataSection = landscapeSongMetadataSection,
                     playerProgressSection = playerProgressSection,
-                    controlsSection = controlsSection
+                    controlsSection = controlsSection,
+                    videoSection = stage,
+                    videoFullBleed = videoFullBleed,
+                    chromeVisible = chromeVisible,
+                    onRevealChrome = { chromeVisible = true },
                 )
             } else {
                 FullPlayerPortraitContent(
@@ -941,6 +986,8 @@ internal fun FullPlayerAlbumCoverSection(
     /** A music video's address, when the track is one and the setting is on. */
     musicVideoId: String? = null,
     videoClock: `in`.melo.playback.MusicVideoClock? = null,
+    /** False while the lyrics come over the player, so the picture stops rather than plays unseen. */
+    videoActive: Boolean = true,
 ) {
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delayAlbumCarousel
     // A full-screen cover doesn't shrink: that would open bare backdrop down the screen's edges.
@@ -1056,7 +1103,7 @@ internal fun FullPlayerAlbumCoverSection(
         // Only while the player is open: collapsed, the cover is what the mini player shows.
         if (musicVideoId != null && videoClock != null && currentSheetState == PlayerSheetState.EXPANDED) {
             MusicVideoSurface(
-                videoId = musicVideoId, clock = videoClock,
+                videoId = musicVideoId, clock = videoClock, active = videoActive,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(carouselHeight)
@@ -1131,6 +1178,9 @@ private fun PlayerDeck(
 /** Widest screen, as a share of its height, on which the cover can run full width. */
 private const val FULL_BLEED_MAX_ASPECT = 0.62f
 
+/** How long the deck stays over a full-bleed video after a tap before it walks away again. */
+private const val CHROME_AUTOHIDE_MS = 3_000L
+
 /** The strip between the status bar and the top of the square cover. */
 private val FULL_BLEED_TOP_STRIP = 40.dp
 
@@ -1204,38 +1254,133 @@ internal fun FullPlayerLandscapeContent(
     albumCoverSection: @Composable (Modifier) -> Unit,
     songMetadataSection: @Composable () -> Unit,
     playerProgressSection: @Composable () -> Unit,
-    controlsSection: @Composable () -> Unit
+    controlsSection: @Composable () -> Unit,
+    /** The video, when the song is one: given its pane's modifier, and whether it is alone on the screen. */
+    videoSection: (@Composable (Modifier, Boolean) -> Unit)? = null,
+    videoFullBleed: Boolean = false,
+    chromeVisible: Boolean = true,
+    onRevealChrome: () -> Unit = {},
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(paddingValues)
-            .padding(
-                horizontal = 24.dp,
-                vertical = 0.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        albumCoverSection(
-            Modifier
-                .fillMaxHeight()
-                .weight(1f)
-        )
-        Spacer(Modifier.width(9.dp))
-        Column(
+    if (videoSection == null) {
+        Row(
             modifier = Modifier
-                .fillMaxHeight()
-                .weight(1f)
+                .fillMaxSize()
+                .padding(paddingValues)
                 .padding(
-                    horizontal = 0.dp,
+                    horizontal = 24.dp,
                     vertical = 0.dp
                 ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            albumCoverSection(
+                Modifier
+                    .fillMaxHeight()
+                    .weight(1f)
+            )
+            Spacer(Modifier.width(9.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .weight(1f)
+                    .padding(
+                        horizontal = 0.dp,
+                        vertical = 0.dp
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceEvenly
+            ) {
+                songMetadataSection()
+                playerProgressSection()
+                controlsSection()
+            }
+        }
+        return
+    }
+
+    // A video is watched, not glanced at behind a cover. Split, it takes the left half whole and
+    // the deck keeps the right; full, it takes the screen and the deck comes over it on a tap and
+    // walks away again three seconds later.
+    if (!videoFullBleed) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            videoSection(Modifier.fillMaxHeight().weight(1.35f), false)
+            Column(
+                modifier = Modifier.fillMaxHeight().weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                songMetadataSection()
+                playerProgressSection()
+                controlsSection()
+            }
+        }
+        return
+    }
+
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (chromeVisible) 1f else 0f,
+        animationSpec = tween(260),
+        label = "landscapeChrome",
+    )
+    Box(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) { detectTapGestures { onRevealChrome() } },
+    ) {
+        videoSection(Modifier.fillMaxSize(), true)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
+                .graphicsLayer {
+                    alpha = chromeAlpha
+                    translationY = (1f - chromeAlpha) * 40.dp.toPx()
+                }
+                .padding(horizontal = 28.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceEvenly
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             songMetadataSection()
             playerProgressSection()
             controlsSection()
         }
+    }
+}
+
+/**
+ * The video as the thing being watched rather than a picture behind a cover: the whole frame in its
+ * own pane, and one button that sends it across the screen and back again.
+ */
+@Composable
+private fun MusicVideoStage(
+    videoId: String,
+    clock: `in`.melo.playback.MusicVideoClock,
+    fullBleed: Boolean,
+    onToggleFullBleed: () -> Unit,
+    active: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val shape = if (fullBleed) RoundedCornerShape(0.dp) else MeloLayout.CardShape
+    Box(modifier.clip(shape).background(Color.Black)) {
+        MusicVideoSurface(
+            videoId = videoId,
+            clock = clock,
+            contain = !fullBleed,
+            active = active,
+            modifier = Modifier.matchParentSize(),
+        )
+        MeloIconButton(
+            icon = if (fullBleed) MeloIcons.Collapse else MeloIcons.Expand,
+            contentDescription = stringResource(if (fullBleed) R.string.video_split else R.string.video_full),
+            onClick = onToggleFullBleed,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+        )
     }
 }

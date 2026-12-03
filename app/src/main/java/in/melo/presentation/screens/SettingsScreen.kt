@@ -188,7 +188,7 @@ fun SettingsScreen(model: MeloModel, navController: NavHostController) {
         SettingsSection(title = stringResource(R.string.nav_bar_library)) {
             CategoryRow(stringResource(R.string.history_title),
                 stringResource(R.string.settings_history_subtitle),
-                MeloIcons.History) { navController.navigateSafely(Screen.History.route) }
+                MeloIcons.History) { navController.navigateSafely(Screen.ListeningHistory.route) }
             CategoryRow(stringResource(R.string.recap_title),
                 stringResource(R.string.recap_subtitle),
                 MeloIcons.ShowChart) { navController.navigateSafely(Screen.AhamRecap.route) }

@@ -375,6 +375,8 @@
     <string name="settings_album_cover_mix_subtitle">Fond la pochette suivante dans la précédente au changement de titre</string>
     <string name="settings_music_video_title">Clip vidéo</string>
     <string name="settings_music_video_subtitle">Diffuse la vidéo du titre par-dessus sa pochette dans le lecteur plein écran, en sourdine et calée sur l’audio</string>
+    <string name="video_full">Afficher la vidéo sur tout l’écran</string>
+    <string name="video_split">Ramener la vidéo dans son panneau</string>
     <string name="settings_full_screen_detail_cover_title">Pochette d’album et de playlist en plein écran</string>
     <string name="settings_full_screen_detail_cover_subtitle">Affiche toute la pochette sur la largeur de la page au lieu d’une bannière recadrée</string>
     <string name="settings_pages_album">Albums et artistes</string>
@@ -406,6 +408,10 @@
     <string name="history_clear">Effacer l’historique de Aham</string>
     <string name="history_clear_message">Supprime les écoutes enregistrées sur cet appareil. L’historique de Spotify n’est pas modifié.</string>
     <string name="history_clear_confirm">Effacer</string>
+    <string name="history_hub_title">Historique</string>
+    <string name="history_hub_detail">Historique d’écoute et AHAM RECAP</string>
+    <string name="history_hub_note">Les deux sont comptés sur cet appareil. Rien n’est envoyé pour les calculer.</string>
+    <string name="settings_history_subtitle">Tout ce que vous avez écouté, le plus récent d’abord</string>
     <string name="login_optional">Facultatif</string>
     <!-- Compte Google et playlists YouTube Music -->
     <string name="action_ok">OK</string>

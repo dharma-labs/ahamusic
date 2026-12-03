@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
@@ -87,9 +88,13 @@ private const val HOURS_FROM_MINUTES = 600L
 
 /** The number a recap leads with, and the word that belongs under it. */
 @Composable
-fun recapHero(stats: RecapStats): Pair<String, String> {
+fun recapHero(stats: RecapStats): Pair<String, String> = recapHeroValue(stats).let { formatRecapCount(it.first) to it.second }
+
+/** The same pair with the number still a number, so the deck can count up to it. */
+@Composable
+fun recapHeroValue(stats: RecapStats): Pair<Long, String> {
     val hours = stats.minutes >= HOURS_FROM_MINUTES
-    return formatCount(if (hours) stats.minutes / 60L else stats.minutes) to
+    return (if (hours) stats.minutes / 60L else stats.minutes) to
         stringResource(if (hours) R.string.recap_hours else R.string.recap_minutes)
 }
 
@@ -119,84 +124,134 @@ fun RecapExportCard(
     val number = stringResource(R.string.recap_number_one)
     val tracks = stringResource(R.string.recap_top_tracks)
     val hero = recapHero(stats)
+    val tint = recapTint(palette)
     val counted = stringResource(R.string.recap_plays, stats.plays) + " · " +
         stringResource(R.string.recap_artists, stats.artists) +
         stats.persona?.let { " · " + stringResource(R.string.recap_persona, recapPersonaBand(it)) }.orEmpty()
-    Column(
+    Box(
         modifier = modifier
             .requiredWidth(recapPx(CARD_WIDTH_PX))
             .requiredHeight(recapPx(CARD_HEIGHT_PX))
-            .background(Brush.verticalGradient(listOf(palette.background, palette.elevated, palette.background)))
-            .padding(horizontal = recapPx(92f), vertical = recapPx(80f)),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .clip(CardShape)
+            .background(palette.background),
     ) {
-        Column {
-            Text(
-                stringResource(R.string.recap_title),
-                fontFamily = DotMatrixFamily,
-                color = palette.accent,
-                fontSize = recapFontPx(43f),
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(recapPx(14f)))
-            Text(periodLabel, color = palette.onBackgroundVariant, fontSize = recapFontPx(31f))
-        }
+        // Drawn at a fixed phase from the period's own name: the same period always leaves the
+        // phone in the same light, and a month looks nothing like a year.
+        AhamScenery(
+            style = Scenery.Thermal,
+            tint = tint,
+            seed = periodLabel.hashCode().toLong(),
+            drift = 0f,
+            // The mark is the card's atmosphere; the footer lockup is the one meant to be read.
+            markAlpha = 0.55f,
+            modifier = Modifier.matchParentSize(),
+        )
+        // The scene is a backdrop, not a background: the type never sits on bare light.
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            palette.background.copy(alpha = 0.34f),
+                            palette.background.copy(alpha = 0.58f),
+                            palette.background.copy(alpha = 0.88f),
+                        ),
+                    ),
+                ),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = recapPx(92f), vertical = recapPx(80f)),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text(
+                    stringResource(R.string.recap_title),
+                    fontFamily = DotMatrixFamily,
+                    color = palette.accent,
+                    fontSize = recapFontPx(43f),
+                    fontWeight = FontWeight.Medium,
+                )
+                Spacer(Modifier.height(recapPx(14f)))
+                Text(periodLabel, color = palette.onBackgroundVariant, fontSize = recapFontPx(31f))
+            }
 
-        Column {
-            Text(
-                hero.first,
-                fontFamily = GoogleSansRounded,
-                fontWeight = FontWeight.Bold,
-                color = palette.onBackground,
-                fontSize = recapFontPx(182f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(hero.second, color = palette.onBackgroundVariant, fontSize = recapFontPx(37f))
-            Spacer(Modifier.height(recapPx(26f)))
-            Text(counted, color = palette.onBackground, fontSize = recapFontPx(33f))
-        }
+            Column {
+                Text(
+                    hero.first,
+                    fontFamily = GoogleSansRounded,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.onBackground,
+                    fontSize = recapFontPx(182f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(hero.second, color = palette.onBackgroundVariant, fontSize = recapFontPx(37f))
+                Spacer(Modifier.height(recapPx(26f)))
+                Text(counted, color = palette.onBackground, fontSize = recapFontPx(33f))
+            }
 
-        stats.topArtists.firstOrNull()?.let { top ->
-            Column(verticalArrangement = Arrangement.spacedBy(recapPx(22f))) {
-                Text(number, color = palette.accent, fontSize = recapFontPx(31f))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(recapPx(32f)),
-                ) {
-                    RecapCardSleeve(top.artworkUrl, 170f, palette, onArtworkState)
-                    Column {
-                        Text(
-                            top.name,
-                            fontFamily = GoogleSansRounded,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.onBackground,
-                            fontSize = recapFontPx(52f),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(recapPx(10f)))
-                        Text(
-                            stringResource(R.string.recap_started, top.plays),
-                            color = palette.onBackgroundVariant,
-                            fontSize = recapFontPx(31f),
-                        )
+            stats.topArtists.firstOrNull()?.let { top ->
+                Column(verticalArrangement = Arrangement.spacedBy(recapPx(22f))) {
+                    Text(number, color = palette.accent, fontSize = recapFontPx(31f))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(recapPx(32f)),
+                    ) {
+                        RecapCardSleeve(top.artworkUrl, 170f, palette, onArtworkState)
+                        Column {
+                            Text(
+                                top.name,
+                                fontFamily = GoogleSansRounded,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.onBackground,
+                                fontSize = recapFontPx(52f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(recapPx(10f)))
+                            Text(
+                                stringResource(R.string.recap_started, top.plays),
+                                color = palette.onBackgroundVariant,
+                                fontSize = recapFontPx(31f),
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        if (stats.topTracks.isNotEmpty()) {
-            RecapCardList(tracks, stats.topTracks, palette, onArtworkState)
-        }
+            if (stats.topTracks.isNotEmpty()) {
+                RecapCardList(tracks, stats.topTracks, palette, onArtworkState)
+            }
 
-        Text(
-            stringResource(R.string.recap_card_footer),
-            color = palette.onBackgroundVariant,
-            fontSize = recapFontPx(28f),
-        )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(recapPx(28f)),
+            ) {
+                AhamMark(tint.cool, tint.warm, recapPx(78f), halo = true)
+                Column(verticalArrangement = Arrangement.spacedBy(recapPx(6f))) {
+                    Text(
+                        BRAND,
+                        fontFamily = DotMatrixFamily,
+                        color = palette.onBackground,
+                        fontSize = recapFontPx(33f),
+                        letterSpacing = recapFontPx(9f),
+                    )
+                    Text(
+                        stringResource(R.string.recap_card_footer),
+                        color = palette.onBackgroundVariant,
+                        fontSize = recapFontPx(25f),
+                    )
+                }
+            }
+        }
     }
 }
+
+private const val BRAND = "AHAM MUSIC"
+private val CardShape = RoundedCornerShape(64f.dp)
 
 /** Five of them, ranked, each with the sleeve it was listened to behind. */
 @Composable
@@ -302,4 +357,4 @@ internal suspend fun shareRecapCard(context: Context, card: Bitmap): Boolean {
     }.getOrDefault(false)
 }
 
-private fun formatCount(value: Long): String = NumberFormat.getNumberInstance(Locale.getDefault()).format(value)
+internal fun formatRecapCount(value: Long): String = NumberFormat.getNumberInstance(Locale.getDefault()).format(value)

@@ -22,6 +22,8 @@ import com.composables.sfsymbols.monochrome.SFArrowCounterclockwise
 import com.composables.sfsymbols.monochrome.SFArrowDown
 import com.composables.sfsymbols.monochrome.SFArrowDownCircle
 import com.composables.sfsymbols.monochrome.SFArrowDownCircleFill
+import com.composables.sfsymbols.monochrome.SFArrowDownRightAndArrowUpLeft
+import com.composables.sfsymbols.monochrome.SFArrowUpLeftAndArrowDownRight
 import com.composables.sfsymbols.monochrome.SFArrowBackward
 import com.composables.sfsymbols.monochrome.SFArrowForward
 import com.composables.sfsymbols.monochrome.SFArrowLeftArrowRight
@@ -188,6 +190,8 @@ object MeloIcons {
     val DragHandle: ImageVector by lazy { bold(SfSymbols.Monochrome.SFLine3Horizontal) }
     val DragIndicator: ImageVector by lazy { bold(SfSymbols.Monochrome.SFLine3Horizontal) }
     val Edit: ImageVector by lazy { bold(SfSymbols.Monochrome.SFPencil) }
+    val Expand: ImageVector by lazy { bold(SfSymbols.Monochrome.SFArrowDownRightAndArrowUpLeft) }
+    val Collapse: ImageVector by lazy { bold(SfSymbols.Monochrome.SFArrowUpLeftAndArrowDownRight) }
     val ErrorOutline: ImageVector by lazy { bold(SfSymbols.Monochrome.SFExclamationmarkCircle) }
     val ExpandMore: ImageVector by lazy { bold(SfSymbols.Monochrome.SFChevronDown) }
     val Explore: ImageVector by lazy { bold(SfSymbols.Monochrome.SFSquareGrid2x2) }

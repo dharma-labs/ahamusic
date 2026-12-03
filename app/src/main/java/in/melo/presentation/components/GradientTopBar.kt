@@ -262,6 +262,7 @@ fun HomeGradientTopBar(
                     spotifyProfile = spotifyProfile,
                     onProfileClick = onProfileClick,
                     onSettingsClick = onSettingsClick,
+                    onHistoryClick = onHistoryClick,
                 )
             }
         }
@@ -303,6 +304,7 @@ fun MeloProfileAccountButton(
     spotifyProfile: SpotifyUserProfile? = null,
     onProfileClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onHistoryClick: () -> Unit,
 ) {
     var accountMenuExpanded by remember { mutableStateOf(false) }
     val accountAvatarUrl = profileImageUrl?.takeIf(String::isNotBlank) ?: spotifyProfile?.imageUrl
@@ -337,6 +339,10 @@ fun MeloProfileAccountButton(
             onSettingsClick = {
                 accountMenuExpanded = false
                 onSettingsClick()
+            },
+            onHistoryClick = {
+                accountMenuExpanded = false
+                onHistoryClick()
             },
         )
     }
@@ -428,6 +434,7 @@ private fun HomeAccountMenuOverlay(
     onDismiss: () -> Unit,
     onManageAccountsClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onHistoryClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -519,6 +526,15 @@ private fun HomeAccountMenuOverlay(
                             onClick = {
                                 onDismiss()
                                 openInstagram(context)
+                            },
+                        )
+                        AccountMenuRow(
+                            title = stringResource(R.string.history_hub_title),
+                            detail = stringResource(R.string.history_hub_detail),
+                            leading = { Icon(MeloIcons.History, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                            onClick = {
+                                onDismiss()
+                                onHistoryClick()
                             },
                         )
                         AccountMenuRow(

@@ -80,9 +80,13 @@ import `in`.melo.data.TourTarget
 import `in`.melo.data.UsageAnalytics
 import `in`.melo.data.preferences.AppSettings
 import `in`.melo.data.preferences.SettingsStore
+import `in`.melo.presentation.components.AhamScenery
 import `in`.melo.presentation.components.MeloMark
 import `in`.melo.presentation.components.PRIVACY_POLICY_URL
+import `in`.melo.presentation.components.Scenery
+import `in`.melo.presentation.components.SceneryTint
 import `in`.melo.presentation.icons.MeloIcons
+import `in`.melo.presentation.utils.LocalReducedMotion
 import `in`.melo.ui.glass.MeloAlertShape
 import `in`.melo.ui.glass.MeloSegmentedControl
 import `in`.melo.ui.glass.MeloSurfaceStyle
@@ -115,6 +119,9 @@ private val CARD_BOTTOM_GAP = 104.dp
 
 private val CARD_MAX_WIDTH = 340.dp
 private val PRIMARY_BUTTON_HEIGHT = 50.dp
+
+/** Fixed, so the welcome light is the same light on every phone. */
+private const val WELCOME_SEED = 0xA4A0_1F3EL
 
 /**
  * Where the controls the tour points at are on screen, as each last laid itself out. Plain, not
@@ -181,6 +188,17 @@ fun OnboardingHost(onShowLibrary: (Boolean) -> Unit) {
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(320)) }
     val centred = current.target == null
+    val welcome = current == OnboardingStep.WELCOME
+    val welcomeDrift = if (welcome && !LocalReducedMotion.current) {
+        rememberInfiniteTransition(label = "welcomeScene").animateFloat(
+            initialValue = 0f,
+            targetValue = 6.2832f,
+            animationSpec = infiniteRepeatable(tween(26000), RepeatMode.Restart),
+            label = "welcomePhase",
+        ).value
+    } else {
+        0f
+    }
 
     Box(
         modifier = Modifier
@@ -215,6 +233,24 @@ fun OnboardingHost(onShowLibrary: (Boolean) -> Unit) {
                 drawRoundRect(Color.Black, frame.topLeft, frame.size, corner, blendMode = BlendMode.Clear)
                 drawRoundRect(ring, frame.topLeft, frame.size, corner, style = Stroke(RING_WIDTH.toPx()))
             }
+        }
+        // The welcome step is a card floating in the dark, and the dark was empty. It gets the same
+        // light the recap cards are drawn with; the mark is kept faint because the card carries its own.
+        if (welcome) {
+            AhamScenery(
+                style = Scenery.Thermal,
+                tint = SceneryTint(
+                    ground = MaterialTheme.colorScheme.surface,
+                    cool = MaterialTheme.colorScheme.primary,
+                    warm = Color(0xFFFFB35C),
+                ),
+                seed = WELCOME_SEED,
+                drift = welcomeDrift,
+                markAlpha = 0.22f,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = appear.value },
+            )
         }
         Box(
             modifier = Modifier

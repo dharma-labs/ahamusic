@@ -71,7 +71,8 @@ fun AppNavigation(
         composable(Screen.Library.route) { LibraryScreen(model, navController, paddingValues) }
         composable(Screen.Podcasts.route) { `in`.melo.presentation.screens.PodcastsScreen(model, navController, paddingValues) }
         composable(Screen.Settings.route) { SettingsScreen(model, navController) }
-        composable(Screen.History.route) { `in`.melo.presentation.screens.HistoryScreen(model, navController) }
+        composable(Screen.History.route) { `in`.melo.presentation.screens.HistoryHubScreen(model, navController) }
+        composable(Screen.ListeningHistory.route) { `in`.melo.presentation.screens.HistoryScreen(model, navController) }
         composable(Screen.AhamRecap.route) { `in`.melo.presentation.screens.AhamRecapScreen(model, navController) }
         composable(Screen.GoogleSignIn.route) { `in`.melo.presentation.screens.GoogleSignInScreen(model, navController) }
         composable(Screen.DiscordLogin.route) { `in`.melo.presentation.screens.DiscordLoginScreen(model, navController) }
