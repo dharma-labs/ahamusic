@@ -94,6 +94,9 @@ class LocalLibrary(context: Context) {
             add(MediaStore.Audio.Media.ALBUM); add(MediaStore.Audio.Media.ALBUM_ID); add(MediaStore.Audio.Media.DURATION)
             add(MediaStore.Audio.Media.MIME_TYPE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) add(MediaStore.Audio.Media.BITRATE)
+            // Genre and year are what the recap's genre and decade cards read. Both columns are
+            // deprecated but still filled by every scanner worth the name, and either can be absent.
+            add(MediaStore.Audio.Media.GENRE); add(MediaStore.Audio.Media.YEAR)
         }.toTypedArray()
         val out = ArrayList<Music>()
         app.contentResolver.query(
@@ -101,6 +104,8 @@ class LocalLibrary(context: Context) {
             "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC",
         )?.use { cursor ->
             val bitrate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) cursor.getColumnIndex(MediaStore.Audio.Media.BITRATE) else -1
+            val genreAt = cursor.getColumnIndex(MediaStore.Audio.Media.GENRE)
+            val yearAt = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(0)
                 out += Music(
@@ -113,6 +118,8 @@ class LocalLibrary(context: Context) {
                     album = cursor.getString(3).orEmpty(),
                     mediaUri = ContentUris.withAppendedId(collection, id).toString(),
                     quality = audioQualityLabel(cursor.getString(6), null, if (bitrate >= 0) cursor.getInt(bitrate) else null),
+                    genre = if (genreAt >= 0) cursor.getString(genreAt).orEmpty().takeUnless { it == MediaStore.UNKNOWN_STRING }.orEmpty() else "",
+                    year = if (yearAt >= 0 && !cursor.isNull(yearAt)) cursor.getInt(yearAt) else 0,
                 )
             }
         }

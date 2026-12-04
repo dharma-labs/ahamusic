@@ -15,6 +15,8 @@ data class Music(
     val durationMs: Int = 0,
     val tracks: List<String> = emptyList(),
     val genre: String = "",
+    /** Release year when the source names one. Only ever read from the device's own files. */
+    val year: Int = 0,
     val note: String = "",
     val album: String = "",
     /** Playable location of a local file; Spotify tracks resolve theirs from [id]. */

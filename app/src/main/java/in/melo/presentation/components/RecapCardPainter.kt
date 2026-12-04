@@ -57,6 +57,12 @@ internal enum class RecapLayout {
     Dial,
     /** The name first, set as big as it can be, with the numbers underneath in cells. */
     Marquee,
+    /** One sleeve, one name, and the four findings about them written as a ledger. */
+    Face,
+    /** The figure over a run of columns, one per week or month, with three cells under it. */
+    Wave,
+    /** A sentence about how the listening was done, with the meter it was judged on. */
+    Persona,
 }
 
 /** What the card sits on. [Clear] leaves the picture transparent and takes the analytics with it. */
@@ -74,8 +80,11 @@ internal enum class RecapGround {
 /** A figure and the word that says what it is, for the cards that set their numbers in cells. */
 internal class RecapCardStat(val value: String, val label: String)
 
+/** A finding written the way the card reads it: the word on the left, the number out on the right. */
+internal class RecapCardNote(val label: String, val value: String)
+
 /** Everything the card says, already in the listener's language. */
-internal class RecapCardData(
+internal data class RecapCardData(
     val title: String,
     val periodLabel: String,
     val heroValue: Long,
@@ -104,9 +113,45 @@ internal class RecapCardData(
     val ringLabel: String? = null,
     /** At most three, set side by side by the marquee. */
     val cells: List<RecapCardStat> = emptyList(),
+    /** The sentence the persona card is set as, in place of a name. */
+    val headline: String? = null,
+    /** Read down the right edge of the face card: minutes held, share of the window, rank, span. */
+    val notes: List<RecapCardNote> = emptyList(),
+    /** One column each, oldest first: the minutes the window was built out of. */
+    val columns: List<Long> = emptyList(),
+    /** The words under the first and last column, so a run of bars has ends. */
+    val columnStart: String? = null,
+    val columnEnd: String? = null,
+    /** Where the meter's marker sits, and what is written at either end of it. */
+    val meter: Float = -1f,
+    val meterLeft: String? = null,
+    val meterRight: String? = null,
+    /** A line of words under the face card's figure, e.g. "minutes with them". */
+    val heroCaption: String? = null,
 )
 
-internal class RecapCardItem(val name: String, val plays: Int, val artworkUrl: String?, var art: Bitmap? = null)
+/**
+ * The picture and the baked light, made once for a whole deck.
+ *
+ * Every card of a deck wears the same ground — same photograph, same scrim, same grain — so making it
+ * once and handing it to nine painters is nine times less work than the alternative, which matters
+ * when the deck is being drawn while it is read.
+ */
+internal class RecapScene internal constructor(internal val photo: Bitmap?, internal val veil: Bitmap?)
+
+/** A name on the card, with what was done with it.
+ *
+ * [weight] is what a bar's length is drawn from when it isn't the play count — the minutes a genre
+ * held, say — and [caption] replaces the "started 12 times" line when the count would be a lie.
+ */
+internal class RecapCardItem(
+    val name: String,
+    val plays: Int,
+    val artworkUrl: String?,
+    var art: Bitmap? = null,
+    val weight: Float = -1f,
+    val caption: String? = null,
+)
 
 /** The card's faces. Inter for the figures, Doto for the brand, off the same files the app uses. */
 internal class CardFaces(private val context: Context) {
@@ -184,6 +229,25 @@ internal class RecapCardPainter private constructor(
         return bitmap
     }
 
+    /**
+     * The card at [timeMs], shrunk to fit [side] wide.
+     *
+     * The deck on the phone shows the same picture the phone hands on, so it shows this: type laid out
+     * once at the export's own size and scaled down, rather than a second layout that agrees with the
+     * first only when nothing is long. A fifth of the card is a fifth of the memory, which is what
+     * lets nine of them stay on screen at once.
+     */
+    fun preview(timeMs: Long, side: Int = RECAP_CARD_W / 2): Bitmap {
+        val wide = side.coerceAtMost(width)
+        val bitmap = Bitmap.createBitmap(wide, (wide.toFloat() * height / width).toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        if (clear) bitmap.eraseColor(Color.TRANSPARENT)
+        val scale = wide.toFloat() / width
+        canvas.scale(scale, scale)
+        drawOn(canvas, timeMs)
+        return bitmap
+    }
+
     fun drawOn(canvas: Canvas, timeMs: Long) {
         if (!clear) {
             drawBackdrop(canvas, timeMs)
@@ -206,6 +270,20 @@ internal class RecapCardPainter private constructor(
                 drawMarquee(canvas, timeMs)
                 drawCells(canvas, timeMs)
                 drawLedger(canvas, timeMs)
+            }
+            RecapLayout.Face -> {
+                drawFace(canvas, timeMs)
+                drawNotes(canvas, timeMs)
+            }
+            RecapLayout.Wave -> {
+                drawWave(canvas, timeMs)
+                drawCells(canvas, timeMs, WAVE_CELL_TOP, WAVE_CELL_BOTTOM, WAVE_CELL_VALUE_BASELINE,
+                    WAVE_CELL_LABEL_BASELINE, 64f)
+            }
+            RecapLayout.Persona -> {
+                drawPersona(canvas, timeMs)
+                drawMeter(canvas, timeMs)
+                drawNotes(canvas, timeMs, PERSONA_NOTE_TOP)
             }
         }
         drawFooter(canvas, timeMs)
@@ -334,7 +412,11 @@ internal class RecapCardPainter private constructor(
         drawText(canvas, data.footerLine, x, FOOTER_NOTE_BASELINE, faces.body(25f, dim), at)
     }
 
-    private fun plays(item: RecapCardItem): String = String.format(Locale.getDefault(), data.playsTemplate, item.plays)
+    private fun plays(item: RecapCardItem): String =
+        item.caption ?: String.format(Locale.getDefault(), data.playsTemplate, item.plays)
+
+    /** What a row is worth on its card: minutes for a genre, plays for anything else. */
+    private fun weight(item: RecapCardItem): Float = if (item.weight >= 0f) item.weight else item.plays.toFloat()
 
     private fun rule(canvas: Canvas, y: Float, at: Float) {
         if (at <= 0f) return
@@ -376,7 +458,7 @@ internal class RecapCardPainter private constructor(
         val name = faces.body(48f, ink, BOLD)
         // Two lines at most, and the count set under whichever line the name ended on: a fixed
         // baseline for the count is a baseline the name can walk past.
-        val rows = wrap(top.name, name, room).take(2)
+        val rows = markCut(wrap(top.name, name, room), 2, name, room)
         rows.forEachIndexed { index, row ->
             drawText(canvas, row, textX, artTop + LEAD_NAME_DROP + index * LEAD_NAME_LEAD, name, at)
         }
@@ -458,24 +540,30 @@ internal class RecapCardPainter private constructor(
     /** The list the ring is about, as bars rather than rows: the gap between them is the finding. */
     private fun drawBars(canvas: Canvas, timeMs: Long) {
         if (data.list.isEmpty()) return
-        drawText(canvas, data.listLabel, MARGIN, BAR_LABEL_BASELINE, faces.caps(27f, accent), eased(timeMs, LIST_FROM, LIST_TO))
-        val max = data.list.maxOf { it.plays }.coerceAtLeast(1).toFloat()
-        data.list.take(BAR_ROWS).forEachIndexed { index, item ->
+        // A ring with no record beside it has the whole lower half to itself, which is what a
+        // distribution needs: five lengths, not three.
+        val long = data.lead == null
+        drawText(canvas, data.listLabel, MARGIN, if (long) BAR_LABEL_HIGH else BAR_LABEL_BASELINE,
+            faces.caps(27f, accent), eased(timeMs, LIST_FROM, LIST_TO))
+        val max = data.list.maxOf { weight(it) }.coerceAtLeast(1f)
+        val rows = if (long) BAR_MANY else BAR_ROWS
+        val top = if (long) BAR_TOP_HIGH else BAR_TOP
+        data.list.take(rows).forEachIndexed { index, item ->
             val at = eased(timeMs, LIST_ROW_FROM + index * LIST_ROW_STEP, LIST_ROW_TO + index * LIST_ROW_STEP)
             if (at <= 0f) return@forEachIndexed
-            val top = BAR_TOP + index * BAR_PITCH
+            val row = top + index * BAR_PITCH
             val count = faces.body(26f, dim)
             val text = plays(item)
             val countRoom = count.measureText(text)
-            drawText(canvas, "${index + 1}", MARGIN, top + BAR_NAME_BASELINE, faces.number(34f, accent, 0f), at)
+            drawText(canvas, "${index + 1}", MARGIN, row + BAR_NAME_BASELINE, faces.number(34f, accent, 0f), at)
             val nameX = MARGIN + BAR_RANK_W
             val room = width - MARGIN - nameX - countRoom - BAR_GUTTER
-            drawText(canvas, item.name, nameX, top + BAR_NAME_BASELINE, faces.body(32f, ink, SEMI), at, room)
-            drawText(canvas, text, width - MARGIN - countRoom, top + BAR_NAME_BASELINE, count, at)
+            drawText(canvas, item.name, nameX, row + BAR_NAME_BASELINE, faces.body(32f, ink, SEMI), at, room)
+            drawText(canvas, text, width - MARGIN - countRoom, row + BAR_NAME_BASELINE, count, at)
             fill.shader = null
             fill.color = alphaOf(accent, 210 * at)
-            val long = (width - MARGIN * 2f) * (item.plays / max).coerceIn(0.012f, 1f) * at
-            canvas.drawRoundRect(MARGIN, top + BAR_TRACK_TOP, MARGIN + long, top + BAR_TRACK_TOP + BAR_TRACK_H,
+            val sweep = (width - MARGIN * 2f) * (weight(item) / max).coerceIn(0.012f, 1f) * at
+            canvas.drawRoundRect(MARGIN, row + BAR_TRACK_TOP, MARGIN + sweep, row + BAR_TRACK_TOP + BAR_TRACK_H,
                 BAR_TRACK_H / 2f, BAR_TRACK_H / 2f, fill)
         }
     }
@@ -491,7 +579,7 @@ internal class RecapCardPainter private constructor(
             drawArt(canvas, top.art, width - MARGIN - MARQUEE_ART, MARQUEE_KICKER_BASELINE - MARQUEE_ART + 6f,
                 MARQUEE_ART, eased(timeMs, LEAD_ART_FROM, LEAD_ART_TO), 20f)
             val room = width - MARGIN * 2f - MARQUEE_ART - MARQUEE_ART_GAP
-            val (size, rows) = marqueeFit(top.name, room)
+            val (size, rows) = ladderFit(top.name, room, MARQUEE_LADDER, MARQUEE_TOP, MARQUEE_BLOCK_BOTTOM, faces::body, BOLD)
             val name = faces.body(size, ink, BOLD)
             val lead = size * MARQUEE_LEAD
             rows.forEachIndexed { index, row ->
@@ -503,19 +591,15 @@ internal class RecapCardPainter private constructor(
         rule(canvas, MARQUEE_RULE_Y, eased(timeMs, RULE_FROM, RULE_TO))
     }
 
-    /** The largest size the name can be set at and still keep to three lines of the block. */
-    private fun marqueeFit(name: String, room: Float): Pair<Float, List<String>> {
-        for (size in MARQUEE_LADDER) {
-            val rows = wrap(name, faces.body(size, ink, BOLD), room).take(3)
-            if (MARQUEE_TOP + size * 0.78f + (rows.size - 1) * size * MARQUEE_LEAD + size * 0.3f <= MARQUEE_BLOCK_BOTTOM) {
-                return size to rows
-            }
-        }
-        val smallest = MARQUEE_LADDER.last()
-        return smallest to wrap(name, faces.body(smallest, ink, BOLD), room).take(3)
-    }
-
-    private fun drawCells(canvas: Canvas, timeMs: Long) {
+    private fun drawCells(
+        canvas: Canvas,
+        timeMs: Long,
+        top: Float = CELLS_TOP,
+        bottom: Float = CELLS_BOTTOM,
+        valueBaseline: Float = CELLS_VALUE_BASELINE,
+        labelBaseline: Float = CELLS_LABEL_BASELINE,
+        size: Float = 76f,
+    ) {
         val cells = data.cells.take(3)
         if (cells.isEmpty()) return
         val room = width - MARGIN * 2f
@@ -524,12 +608,12 @@ internal class RecapCardPainter private constructor(
             val at = eased(timeMs, STAT_FROM + index * 160L, STAT_TO + index * 160L)
             if (at <= 0f) return@forEachIndexed
             val left = MARGIN + index * column
-            drawText(canvas, cell.value, left, CELLS_VALUE_BASELINE, faces.number(76f, ink), at, column - CELLS_GAP)
-            drawText(canvas, cell.label, left, CELLS_LABEL_BASELINE, faces.caps(24f, dim), at, column - CELLS_GAP)
+            drawText(canvas, cell.value, left, valueBaseline, faces.number(size, ink), at, column - CELLS_GAP)
+            drawText(canvas, cell.label, left, labelBaseline, faces.caps(size * 0.31f, dim), at, column - CELLS_GAP)
             if (index > 0) {
                 stroke.strokeWidth = 2f
                 stroke.color = alphaOf(ink, 40 * at)
-                canvas.drawLine(left, CELLS_TOP, left, CELLS_BOTTOM, stroke)
+                canvas.drawLine(left, top, left, bottom, stroke)
             }
         }
     }
@@ -537,19 +621,230 @@ internal class RecapCardPainter private constructor(
     /** The list again, this time as a ledger: one line each, the count out on the right. */
     private fun drawLedger(canvas: Canvas, timeMs: Long) {
         if (data.list.isEmpty()) return
-        drawText(canvas, data.listLabel, MARGIN, LEDGER_LABEL_BASELINE, faces.caps(27f, accent), eased(timeMs, LIST_FROM, LIST_TO))
-        data.list.take(LEDGER_ROWS).forEachIndexed { index, item ->
+        val long = data.lead == null
+        drawText(canvas, data.listLabel, MARGIN, if (long) LEDGER_LABEL_HIGH else LEDGER_LABEL_BASELINE,
+            faces.caps(27f, accent), eased(timeMs, LIST_FROM, LIST_TO))
+        val top = if (long) LEDGER_TOP_HIGH else LEDGER_TOP
+        data.list.take(if (long) LEDGER_MANY else LEDGER_ROWS).forEachIndexed { index, item ->
             val at = eased(timeMs, LIST_ROW_FROM + index * LIST_ROW_STEP, LIST_ROW_TO + index * LIST_ROW_STEP)
             if (at <= 0f) return@forEachIndexed
-            val top = LEDGER_TOP + index * LEDGER_PITCH
+            val row = top + index * LEDGER_PITCH
             val count = faces.body(27f, dim)
             val text = plays(item)
-            drawArt(canvas, item.art, MARGIN, top, LEDGER_ART, at, LEDGER_ART_RADIUS)
+            drawArt(canvas, item.art, MARGIN, row, LEDGER_ART, at, LEDGER_ART_RADIUS)
             val nameX = MARGIN + LEDGER_ART + LEDGER_GUTTER
             val room = width - MARGIN - nameX - count.measureText(text) - LEDGER_GUTTER
-            drawText(canvas, item.name, nameX, top + LEDGER_NAME_BASELINE, faces.body(33f, ink, SEMI), at, room)
-            drawText(canvas, text, width - MARGIN - count.measureText(text), top + LEDGER_NAME_BASELINE, count, at)
+            drawText(canvas, item.name, nameX, row + LEDGER_NAME_BASELINE, faces.body(33f, ink, SEMI), at, room)
+            drawText(canvas, text, width - MARGIN - count.measureText(text), row + LEDGER_NAME_BASELINE, count, at)
         }
+    }
+
+    // ── one name, set as the finding ─────────────────────────────────────────
+
+    /**
+     * The portrait card: the sleeve big, the figure that earned it beside it, and the name under
+     * both at whatever size the frame will take. The four things worth knowing about it follow as a
+     * ledger, because a number with no word next to it is a number nobody can use.
+     */
+    private fun drawFace(canvas: Canvas, timeMs: Long) {
+        val top = data.lead
+        val at = eased(timeMs, LEAD_FROM, LEAD_TO)
+        drawText(canvas, data.leadLabel, MARGIN, FACE_KICKER_BASELINE, faces.caps(27f, accent), at)
+        if (top != null) {
+            drawArt(canvas, top.art, MARGIN, FACE_ART_TOP, FACE_ART, eased(timeMs, LEAD_ART_FROM, LEAD_ART_TO), FACE_ART_RADIUS)
+        }
+        drawFaceFigure(canvas, timeMs, top != null)
+        // A card with no sleeve to show leads with its number instead, and sets the sentence where
+        // the name would have gone.
+        val block = top?.name ?: data.headline
+        if (block != null) {
+            val room = width - MARGIN * 2f
+            val (size, rows) = ladderFit(block, room, FACE_LADDER, FACE_NAME_TOP, FACE_NAME_BOTTOM, faces::body, BOLD)
+            val name = faces.body(size, ink, BOLD)
+            rows.forEachIndexed { index, row ->
+                drawText(canvas, row, MARGIN, FACE_NAME_TOP + size * 0.78f + index * size * MARQUEE_LEAD, name, at, room, rise = 12f)
+            }
+            // Under a name the notes already describe; under a sentence, the sentence's own footnote,
+            // set by where that sentence actually ended rather than by the bottom of its block.
+            if (top == null) {
+                val last = FACE_NAME_TOP + size * 0.78f + (rows.size - 1) * size * MARQUEE_LEAD
+                data.statLine.takeIf { it.isNotEmpty() }?.let {
+                    drawText(canvas, it, MARGIN, last + 62f, faces.body(30f, dim),
+                        eased(timeMs, STAT_FROM, STAT_TO), room)
+                }
+            }
+        }
+        rule(canvas, FACE_RULE_Y, eased(timeMs, RULE_FROM, RULE_TO))
+    }
+
+    /** The card's own figure, stood to the right of the sleeve, or in the margin when there is none. */
+    private fun drawFaceFigure(canvas: Canvas, timeMs: Long, besideArt: Boolean) {
+        val at = eased(timeMs, HERO_FROM, HERO_TO)
+        if (at <= 0f || data.heroValue < 0L) return
+        val x = if (besideArt) MARGIN + FACE_ART + FACE_FIGURE_GAP else MARGIN
+        val room = width - MARGIN - x
+        val text = formatRecapCount((data.heroValue * at).roundToInt().toLong())
+        val size = FACE_FIGURE_LADDER.firstOrNull { faces.number(it, ink).measureText(text) <= room } ?: FACE_FIGURE_LADDER.last()
+        val number = faces.number(size, ink)
+        val final = number.measureText(formatRecapCount(data.heroValue))
+        val span = minOf(room, maxOf(final, number.measureText(text)))
+        drawText(canvas, text, x, FACE_FIGURE_BASELINE, number, at, span = span, rise = 0f)
+        drawText(canvas, data.heroUnit, x, FACE_FIGURE_BASELINE + 56f, faces.body(32f, dim),
+            eased(timeMs, UNIT_FROM, UNIT_TO), span = span)
+        data.heroCaption?.let {
+            drawText(canvas, it, x, FACE_FIGURE_BASELINE + 112f, faces.body(29f, accent),
+                eased(timeMs, STAT_FROM, STAT_TO), room)
+        }
+    }
+
+    /** The findings, one to a line: the figure leading, the words out on the right, a rule under each. */
+    private fun drawNotes(canvas: Canvas, timeMs: Long, top: Float = FACE_NOTE_TOP) {
+        data.notes.take(NOTE_ROWS).forEachIndexed { index, note ->
+            val at = eased(timeMs, NOTE_FROM + index * NOTE_STEP, NOTE_TO + index * NOTE_STEP)
+            if (at <= 0f) return@forEachIndexed
+            val base = top + index * NOTE_PITCH
+            val label = faces.caps(25f, dim)
+            val wide = label.measureText(note.label)
+            drawText(canvas, note.value, MARGIN, base, faces.number(NOTE_VALUE, ink), at,
+                room = width - MARGIN * 2f - wide - NOTE_GUTTER)
+            drawText(canvas, note.label, width - MARGIN - wide, base, label, at)
+            rule(canvas, base + NOTE_RULE_DROP, at * 0.7f)
+        }
+    }
+
+    // ── the run of the window ────────────────────────────────────────────────
+
+    /**
+     * The window as it was actually spent: one column per week or month, the tallest of them full
+     * height. A row of bars is the only honest shape for this — the gaps are the quiet weeks, and
+     * they are part of the finding.
+     */
+    private fun drawWave(canvas: Canvas, timeMs: Long) {
+        val at = eased(timeMs, HERO_FROM, HERO_TO)
+        drawText(canvas, data.listLabel, MARGIN, WAVE_KICKER_BASELINE, faces.caps(27f, accent),
+            eased(timeMs, LIST_FROM, LIST_TO))
+        if (data.heroValue >= 0L) {
+            val text = formatRecapCount((data.heroValue * at).roundToInt().toLong())
+            val number = faces.number(heroSize, ink)
+            val final = number.measureText(formatRecapCount(data.heroValue))
+            val span = minOf(width - MARGIN * 2f, maxOf(final, number.measureText(text)))
+            drawText(canvas, text, MARGIN, WAVE_FIGURE_BASELINE, number, at, span = span, rise = 0f)
+            drawText(canvas, data.heroUnit, MARGIN, WAVE_UNIT_BASELINE, faces.body(34f, dim),
+                eased(timeMs, UNIT_FROM, UNIT_TO), span = span)
+            drawText(canvas, data.statLine, MARGIN, WAVE_STAT_BASELINE, faces.body(30f, ink, SEMI),
+                eased(timeMs, STAT_FROM, STAT_TO), width - MARGIN * 2f)
+        }
+        rule(canvas, WAVE_RULE_Y, eased(timeMs, RULE_FROM, RULE_TO))
+
+        val columns = data.columns.take(WAVE_COLUMNS)
+        if (columns.isEmpty()) return
+        val room = width - MARGIN * 2f
+        val pitch = room / columns.size
+        val bar = minOf(pitch * 0.52f, 40f)
+        val max = columns.maxOf { it }.coerceAtLeast(1L).toFloat()
+        columns.forEachIndexed { index, value ->
+            val grown = eased(timeMs, WAVE_BAR_FROM + index * WAVE_BAR_STEP, WAVE_BAR_TO + index * WAVE_BAR_STEP)
+            if (grown <= 0f) return@forEachIndexed
+            val tall = (WAVE_BASE - WAVE_TOP) * (value.toFloat() / max).coerceIn(0.012f, 1f) * grown
+            val left = MARGIN + index * pitch + (pitch - bar) / 2f
+            fill.shader = null
+            fill.color = if (index == columns.lastIndex) accent else alphaOf(accent, 120f)
+            canvas.drawRoundRect(left, WAVE_BASE - tall, left + bar, WAVE_BASE, bar / 2f, bar / 2f, fill)
+        }
+        stroke.strokeWidth = 2f
+        stroke.color = alphaOf(ink, 60f)
+        canvas.drawLine(MARGIN, WAVE_BASE, MARGIN + room, WAVE_BASE, stroke)
+        data.columnStart?.let {
+            drawText(canvas, it, MARGIN, WAVE_BASE + 54f, faces.caps(24f, dim),
+                eased(timeMs, WAVE_LABEL_FROM, WAVE_LABEL_TO), room / 2f)
+        }
+        data.columnEnd?.let {
+            val label = faces.caps(24f, dim)
+            drawText(canvas, it, MARGIN + room - label.measureText(it), WAVE_BASE + 54f, label,
+                eased(timeMs, WAVE_LABEL_FROM, WAVE_LABEL_TO), room / 2f)
+        }
+    }
+
+    // ── how the listening was done ───────────────────────────────────────────
+
+    /** The sentence the numbers support, set as the card's headline. */
+    private fun drawPersona(canvas: Canvas, timeMs: Long) {
+        val at = eased(timeMs, LEAD_FROM, LEAD_TO)
+        drawText(canvas, data.leadLabel, MARGIN, PERSONA_KICKER_BASELINE, faces.caps(27f, accent), at)
+        val line = data.headline ?: return
+        val room = width - MARGIN * 2f
+        val (size, rows) = ladderFit(line, room, PERSONA_LADDER, PERSONA_TOP, PERSONA_BOTTOM, faces::body, BOLD)
+        val face = faces.body(size, ink, BOLD)
+        rows.forEachIndexed { index, row ->
+            drawText(canvas, row, MARGIN, PERSONA_TOP + size * 0.78f + index * size * MARQUEE_LEAD, face, at, room, rise = 12f)
+        }
+        drawText(canvas, data.statLine, MARGIN, PERSONA_LINE_BASELINE, faces.body(31f, dim),
+            eased(timeMs, STAT_FROM, STAT_TO), room)
+    }
+
+    /**
+     * One marker on one line, with the two ways it could have gone written at either end. This is
+     * the card's only graphic that isn't a count: it says which side of the window the listening
+     * fell on, and nothing more.
+     */
+    private fun drawMeter(canvas: Canvas, timeMs: Long) {
+        if (data.meter < 0f) return
+        val at = eased(timeMs, METER_FROM, METER_TO)
+        if (at <= 0f) return
+        val room = width - MARGIN * 2f
+        val fraction = data.meter.coerceIn(0f, 1f)
+        stroke.strokeWidth = 3f
+        stroke.color = alphaOf(ink, 60f)
+        canvas.drawLine(MARGIN, METER_Y, MARGIN + room, METER_Y, stroke)
+        fill.shader = null
+        fill.color = alphaOf(accent, 220f)
+        canvas.drawLine(MARGIN, METER_Y, MARGIN + room * fraction * at, METER_Y, fill)
+        val x = MARGIN + room * fraction
+        blob(canvas, x, METER_Y, 74f, accent, (90 * at).roundToInt())
+        fill.shader = null
+        fill.color = alphaOf(accent, 255 * at)
+        canvas.drawCircle(x, METER_Y, 15f, fill)
+        val label = faces.caps(25f, dim)
+        data.meterLeft?.let { drawText(canvas, it, MARGIN, METER_LABEL_BASELINE, label, at, room / 2f) }
+        data.meterRight?.let {
+            val wide = label.measureText(it)
+            drawText(canvas, it, MARGIN + room - wide, METER_LABEL_BASELINE, label, at, room / 2f)
+        }
+    }
+
+    /**
+     * The biggest setting [text] can take in [face] and still fit [rows] lines between [top] and
+     * [bottom]. Every name-sized block on the card is fitted this way rather than clipped.
+     */
+    private fun ladderFit(
+        text: String,
+        room: Float,
+        ladder: FloatArray,
+        top: Float,
+        bottom: Float,
+        face: (Float, Int, Int) -> Paint,
+        weight: Int,
+        rows: Int = 3,
+    ): Pair<Float, List<String>> {
+        for (size in ladder) {
+            val paint = face(size, ink, weight)
+            val wrapped = wrap(text, paint, room)
+            val kept = wrapped.take(rows)
+            if (top + size * 0.78f + (kept.size - 1) * size * MARQUEE_LEAD + size * 0.3f <= bottom)
+                return size to markCut(wrapped, rows, paint, room)
+        }
+        val smallest = ladder.last()
+        val paint = face(smallest, ink, weight)
+        return smallest to markCut(wrap(text, paint, room), rows, paint, room)
+    }
+
+    /**
+     * A name that needs more rows than the block has says so with an ellipsis. Dropping the tail
+     * instead would leave the card holding a different, shorter name than the one it was given.
+     */
+    private fun markCut(wrapped: List<String>, rows: Int, paint: Paint, room: Float): List<String> {
+        if (wrapped.size <= rows) return wrapped
+        return wrapped.take(rows - 1) + ellipsise(wrapped.drop(rows - 1).joinToString(" "), paint, room)
     }
 
     // ── brushes ──────────────────────────────────────────────────────────────
@@ -654,29 +949,48 @@ internal class RecapCardPainter private constructor(
     }
 
     companion object {
-        /** The card, with its picture decoded and its veil baked. Sleeves come attached to [data]. */
-        fun build(context: Context, data: RecapCardData, faces: CardFaces): RecapCardPainter {
+        /**
+         * The card, with its picture and its baked veil. Sleeves come attached to [data].
+         *
+         * [scene] is the ground the deck was built on: nine cards made one after another are nine
+         * chances to decode the same JPEG and nine 1080×1920 bitmaps of scrim, and a card that arrives
+         * in a third of a second is a card worth pressing. When it is null the painter makes its own
+         * from [RecapCardData.backdropRes].
+         */
+        fun build(context: Context, data: RecapCardData, faces: CardFaces, scene: RecapScene? = null): RecapCardPainter {
             val clear = data.surface == RecapGround.Clear
-            val photo = if (clear || data.surface == RecapGround.Drawn) null else runCatching {
-                context.resources.openRawResource(data.backdropRes).use { BitmapFactory.decodeStream(it) }
-            }.getOrNull()
+            val bare = clear || data.surface == RecapGround.Drawn
+            val photo = if (bare) null else scene?.photo ?: decode(context, data.backdropRes)
             val hero = heroSizeFor(faces, data)
             return RecapCardPainter(
-                data, photo, if (clear) null else bakeVeil(data, photo, hero), hero, faces, mark(context),
+                data, photo, if (clear) null else scene?.veil ?: bakeVeil(data, photo, hero), hero, faces, mark(context),
             )
         }
 
-        /** The biggest figure the card's width can hold. */
+        /**
+         * The ground a whole deck wears, made once.
+         *
+         * The pool of light under the figure is baked for a card at full size rather than for each
+         * card's own figure: the difference is a few dozen pixels of a soft gradient that the number
+         * sits on top of anyway, and one veil for nine cards is nine less bitmaps of this size.
+         */
+        fun scene(context: Context, data: RecapCardData): RecapScene {
+            if (data.surface == RecapGround.Clear) return RecapScene(null, null)
+            val photo = if (data.surface == RecapGround.Drawn) null else decode(context, data.backdropRes)
+            return RecapScene(photo, bakeVeil(data, photo, HERO_LADDER.first()))
+        }
+
+        private fun decode(context: Context, res: Int): Bitmap? = if (res == 0) null else runCatching {
+            context.resources.openRawResource(res).use { BitmapFactory.decodeStream(it) }
+        }.getOrNull()
+
+        /** The biggest figure the arrangement's own block can hold. */
         private fun heroSizeFor(faces: CardFaces, data: RecapCardData): Float {
             val text = formatRecapCount(data.heroValue)
-            if (data.arrangement == RecapLayout.Dial) {
-                return DIAL_LADDER.firstOrNull { faces.number(it, Color.WHITE).measureText(text) <= DIAL_ROOM }
-                    ?: DIAL_LADDER.last()
-            }
-            for (size in HERO_LADDER) {
-                if (faces.number(size, Color.WHITE).measureText(text) <= RECAP_CARD_W - MARGIN * 2f) return size
-            }
-            return HERO_LADDER.last()
+            val dial = data.arrangement == RecapLayout.Dial
+            val ladder = if (dial) DIAL_LADDER else HERO_LADDER
+            val room = if (dial) DIAL_ROOM else RECAP_CARD_W - MARGIN * 2f
+            return ladder.firstOrNull { faces.number(it, Color.WHITE).measureText(text) <= room } ?: ladder.last()
         }
 
         private fun mark(context: Context): Drawable? = runCatching {
@@ -802,6 +1116,10 @@ private const val BAR_LABEL_BASELINE = 1490f
 private const val BAR_TOP = 1524f
 private const val BAR_PITCH = 84f
 private const val BAR_ROWS = 3
+/** A ring with no record beside it gets the lower half to itself, which is what a distribution needs. */
+private const val BAR_LABEL_HIGH = 1180f
+private const val BAR_TOP_HIGH = 1216f
+private const val BAR_MANY = 5
 private const val BAR_RANK_W = 62f
 private const val BAR_NAME_BASELINE = 30f
 private const val BAR_TRACK_TOP = 46f
@@ -826,10 +1144,58 @@ private const val LEDGER_LABEL_BASELINE = 1372f
 private const val LEDGER_TOP = 1410f
 private const val LEDGER_PITCH = 100f
 private const val LEDGER_ROWS = 3
+/** The same ledger when it is the card's only record: it starts where the marquee's name would have. */
+private const val LEDGER_LABEL_HIGH = 1300f
+private const val LEDGER_TOP_HIGH = 1340f
+private const val LEDGER_MANY = 4
 private const val LEDGER_ART = 72f
 private const val LEDGER_ART_RADIUS = 12f
 private const val LEDGER_GUTTER = 28f
 private const val LEDGER_NAME_BASELINE = 46f
+
+// the portrait: one name, the figure that earned it, and the findings about it
+private const val FACE_KICKER_BASELINE = 400f
+private const val FACE_ART_TOP = 452f
+private const val FACE_ART = 428f
+private const val FACE_ART_RADIUS = 30f
+private const val FACE_FIGURE_GAP = 40f
+private const val FACE_FIGURE_BASELINE = 640f
+private const val FACE_NAME_TOP = 930f
+private const val FACE_NAME_BOTTOM = 1200f
+private const val FACE_RULE_Y = 1250f
+private const val FACE_NOTE_TOP = 1330f
+private const val NOTE_ROWS = 4
+private const val NOTE_PITCH = 104f
+private const val NOTE_VALUE = 56f
+private const val NOTE_GUTTER = 34f
+private const val NOTE_RULE_DROP = 46f
+
+// the run of the window: a column per week or month
+private const val WAVE_KICKER_BASELINE = 400f
+private const val WAVE_FIGURE_BASELINE = 660f
+private const val WAVE_UNIT_BASELINE = 726f
+private const val WAVE_STAT_BASELINE = 800f
+private const val WAVE_RULE_Y = 862f
+private const val WAVE_TOP = 940f
+private const val WAVE_BASE = 1330f
+private const val WAVE_COLUMNS = 14
+private const val WAVE_CELL_TOP = 1470f
+private const val WAVE_CELL_BOTTOM = 1610f
+private const val WAVE_CELL_VALUE_BASELINE = 1556f
+private const val WAVE_CELL_LABEL_BASELINE = 1602f
+
+// how the listening was done
+private const val PERSONA_KICKER_BASELINE = 400f
+private const val PERSONA_TOP = 470f
+private const val PERSONA_BOTTOM = 1010f
+private const val PERSONA_LINE_BASELINE = 1090f
+private const val METER_Y = 1210f
+private const val METER_LABEL_BASELINE = 1290f
+private const val PERSONA_NOTE_TOP = 1400f
+
+private val FACE_LADDER = floatArrayOf(112f, 96f, 82f, 70f, 60f)
+private val PERSONA_LADDER = floatArrayOf(118f, 100f, 86f, 74f, 64f)
+private val FACE_FIGURE_LADDER = floatArrayOf(120f, 104f, 88f, 74f, 62f)
 
 private const val FOOTER_MARK = 76f
 private const val FOOTER_GUTTER = 28f
@@ -886,6 +1252,16 @@ private const val LIST_TO = 3300L
 private const val LIST_ROW_FROM = 3050L
 private const val LIST_ROW_TO = 3450L
 private const val LIST_ROW_STEP = 150L
+private const val NOTE_FROM = 3150L
+private const val NOTE_TO = 3550L
+private const val NOTE_STEP = 130L
+private const val WAVE_BAR_FROM = 2700L
+private const val WAVE_BAR_TO = 3300L
+private const val WAVE_BAR_STEP = 60L
+private const val WAVE_LABEL_FROM = 3400L
+private const val WAVE_LABEL_TO = 3800L
+private const val METER_FROM = 3000L
+private const val METER_TO = 3600L
 private const val FOOTER_FROM = 3900L
 private const val FOOTER_TO = 4400L
 private const val SWEEP_FROM = 1500L

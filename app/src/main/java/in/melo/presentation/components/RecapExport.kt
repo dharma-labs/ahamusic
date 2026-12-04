@@ -21,7 +21,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
-import androidx.compose.ui.graphics.toArgb
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -45,10 +44,12 @@ import `in`.melo.ui.theme.ArtworkPalette
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
-import kotlin.math.roundToInt
 
 /**
  * The nine collected backdrops, by resource name, in the order the deck wears them.
@@ -61,12 +62,6 @@ private val BackdropNames = listOf(
     "recap_thermal", "recap_nightfall", "recap_fog", "recap_silk", "recap_eclipse",
     "recap_prism", "recap_sparkle", "recap_ghost", "recap_dawn",
 )
-
-/** Which picture a page of the deck sits on, or 0 when the artwork isn't in this build. */
-internal fun recapBackdrop(context: Context, page: Int): Int {
-    val name = BackdropNames[page.mod(BackdropNames.size)]
-    return context.resources.getIdentifier(name, "drawable", context.packageName)
-}
 
 private var lastBackdrop = 0
 
@@ -94,70 +89,64 @@ internal fun recapLayoutFor(period: RecapPeriod): RecapLayout = when (period) {
     RecapPeriod.All -> RecapLayout.Marquee
 }
 
-
 /**
- * The card's words and colours, read off the deck's own numbers.
+ * The whole deck, ready to be read: every card's words and colours, and a painter for each.
  *
- * The painter takes no resources of its own: every string arrives already translated, so a card made
- * on a French phone says French things without the drawing code knowing what language it is in.
+ * The painter takes no resources of its own — every string arrives already translated, so a card made
+ * on a French phone says French things without the drawing code knowing what language it is in — which
+ * is what lets the deck be read once here and drawn anywhere after, at any size, on any thread.
+ *
+ * All of them wear one ground, decoded and baked once here rather than once per card, which is the
+ * difference between a deck that appears as it is swiped and one that stalls on every page.
  */
-internal suspend fun buildRecapCard(
+internal suspend fun buildRecapDeck(
     context: Context,
     stats: RecapStats,
+    period: RecapPeriod,
     periodLabel: String,
     palette: ArtworkPalette,
-    heroValue: Long,
-    heroUnit: String,
-    arrangement: RecapLayout = RecapLayout.Poster,
     surface: RecapGround = RecapGround.Photo,
-): RecapCardPainter = withContext(Dispatchers.Default) {
-    val lead = stats.topArtists.firstOrNull()
-    val tracks = stats.topTracks.take(3).toList()
-    // Asked for up front, one after another: a card drawn while its sleeves are still arriving has
-    // holes in it, and the export only happens once.
-    val loaded = (listOfNotNull(lead) + tracks).mapNotNull(RecapItem::artworkUrl)
-        .distinct().associateWith { loadArtwork(context, it) }
-    fun of(item: RecapItem) = RecapCardItem(item.name, item.plays, item.artworkUrl, loaded[item.artworkUrl])
-    // The dial's ring is the share of the window's plays held by the three tracks its bars go on to
-    // draw — the same finding, told once as an arc and once as lengths.
-    val listed = tracks.sumOf { it.plays }
-    val share = if (stats.plays > 0) (listed * 100f / stats.plays).roundToInt() else 0
-    val cells = listOf(
-        RecapCardStat(
-            formatRecapCount(heroValue),
-            context.getString(if (stats.minutes >= HOURS_FROM_MINUTES) R.string.recap_cell_hours else R.string.recap_cell_minutes),
-        ),
-        RecapCardStat(formatRecapCount(stats.plays.toLong()), context.getString(R.string.recap_cell_plays)),
-        RecapCardStat(formatRecapCount(stats.artists.toLong()), context.getString(R.string.recap_cell_artists)),
-    )
-    val data = RecapCardData(
-        title = context.getString(R.string.recap_title),
-        periodLabel = periodLabel,
-        heroValue = heroValue,
-        heroUnit = heroUnit,
-        statLine = context.getString(R.string.recap_plays, stats.plays) + " · " +
-            context.getString(R.string.recap_artists, stats.artists),
-        personaLine = stats.persona?.let { context.getString(R.string.recap_persona, recapBandName(context, it)) },
-        leadLabel = context.getString(R.string.recap_number_one),
-        lead = lead?.let(::of),
-        listLabel = context.getString(R.string.recap_top_tracks),
-        list = tracks.map(::of),
-        footerLine = context.getString(R.string.recap_card_footer),
-        playsTemplate = context.getString(R.string.recap_started),
-        ground = palette.background.toArgb(),
-        accent = palette.accent.toArgb(),
-        warm = 0xFFFFB35C.toInt(),
-        ink = palette.onBackground.toArgb(),
-        inkDim = palette.onBackgroundVariant.toArgb(),
-        backdropRes = if (surface == RecapGround.Clear) 0 else recapNextBackdrop(context),
-        surface = surface,
-        arrangement = arrangement,
-        ringFraction = if (stats.plays > 0) listed.toFloat() / stats.plays else 0f,
-        ringLabel = context.getString(R.string.recap_ring_share, share),
-        cells = cells,
-    )
-    RecapCardPainter.build(context, data, CardFaces(context))
+    backdropRes: Int = recapNextBackdrop(context),
+): RecapDeck = withContext(Dispatchers.Default) {
+    val art = loadRecapArt(context, stats)
+    val cards = recapDeckOf(context, stats, period, periodLabel, palette, art, recapLayoutFor(period), surface, backdropRes)
+    if (cards.isEmpty()) RecapDeck(cards, emptyList()) else {
+        val scene = RecapCardPainter.scene(context, cards.first())
+        val faces = CardFaces(context)
+        RecapDeck(cards, cards.map { RecapCardPainter.build(context, it, faces, scene) })
+    }
 }
+
+/** The cards of one recap, in the order they are read, each with the painter that draws it. */
+internal class RecapDeck(val cards: List<RecapCardData>, val painters: List<RecapCardPainter>)
+
+/**
+ * One card with nothing behind it: the numbers on the page's own colour, for a sticker or a note.
+ *
+ * Made on request rather than carried in the deck, because it needs neither the picture nor its light.
+ */
+internal suspend fun buildClearRecapPainter(context: Context, data: RecapCardData): RecapCardPainter =
+    withContext(Dispatchers.Default) {
+        RecapCardPainter.build(context, data.copy(surface = RecapGround.Clear), CardFaces(context), null)
+    }
+
+/** The card's first frame, small: what the deck on the phone is made of. */
+internal fun recapPreview(painter: RecapCardPainter): Bitmap = painter.preview(REST_MS)
+
+/**
+ * The sleeves the deck draws, asked for all at once.
+ *
+ * A card drawn while its portraits are still arriving has holes in it, and four of them fetched one
+ * after another is four round trips where one would have done.
+ */
+private suspend fun loadRecapArt(context: Context, stats: RecapStats): Map<String, Bitmap?> = coroutineScope {
+    stats.artworkUrls().distinct().map { url -> async(Dispatchers.IO) { url to runCatching { loadArtwork(context, url) }.getOrNull() } }
+        .awaitAll().toMap()
+}
+
+/** Every sleeve the deck can show a picture of, in the order the deck needs them. */
+private fun RecapStats.artworkUrls(): List<String> =
+    (topArtists + topTracks + topAlbums).mapNotNull(RecapItem::artworkUrl).filter { it.isNotBlank() }
 
 // ── the still ───────────────────────────────────────────────────────────────
 

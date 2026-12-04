@@ -116,4 +116,24 @@ class ListeningRecapTest {
         assertEquals(listOf("Jaydon"), stats.topArtists.map(RecapItem::name))
         assertEquals(3, stats.topArtists.single().plays)
     }
+
+    /** The wave card's columns: every minute in one, oldest first, none of them invented. */
+    @Test fun bucketsAreTheWindowCutIntoWeeksOldestFirst() {
+        val entries = listOf(
+            play("ytm:a", "A", "Alpha", at("2026-11-25T10:00:00Z")),
+            play("ytm:b", "B", "Alpha", at("2026-12-02T10:00:00Z")),
+        )
+        val segments = listOf(
+            listened("ytm:b", "2026-12-02T10:00:00Z", 300_000),
+            listened("ytm:a", "2026-11-25T10:00:00Z", 120_000),
+        )
+        val month = recapOf(entries, segments, RecapPeriod.Month, now, utc)
+        assertEquals(listOf("2026-11-30"), month.buckets.map(RecapSlice::name))
+        assertEquals(listOf(5L), month.buckets.map(RecapSlice::minutes))
+
+        val everything = recapOf(entries, segments, RecapPeriod.All, now, utc)
+        assertEquals(listOf("2026-11", "2026-12"), everything.buckets.map(RecapSlice::name))
+        assertEquals(listOf(2L, 5L), everything.buckets.map(RecapSlice::minutes))
+        assertEquals(2.0 / 7.0, everything.buckets.first().share, 1e-6)
+    }
 }

@@ -658,4 +658,63 @@
     <string name="recap_cell_artists">artistes</string>
     <string name="recap_cell_hours">heures</string>
     <string name="recap_cell_minutes">minutes</string>
+
+    <!-- Une trouvaille par page : de quoi parle chaque carte. -->
+    <string name="recap_card_artist">Artiste le plus écouté</string>
+    <string name="recap_card_song">Titre le plus joué</string>
+    <string name="recap_card_genres">Ce que vous écoutez</string>
+    <string name="recap_card_time">Temps passé à écouter</string>
+    <string name="recap_card_albums">Albums les plus écoutés</string>
+    <string name="recap_card_persona">Comment vous écoutez</string>
+    <string name="recap_card_more">Aussi compté</string>
+    <string name="recap_genre_bars">Où sont passées les minutes</string>
+    <string name="recap_album_rest">Les suivants</string>
+    <string name="recap_wave_weeks">Minutes par semaine</string>
+    <string name="recap_wave_months">Minutes par mois</string>
+    <string name="recap_hero_percent_unit">des minutes</string>
+    <string name="recap_hero_sitting_unit">minutes d\'une traite</string>
+    <string name="recap_genres_leader">C\'est %1$s qui tient le plus de minutes</string>
+    <string name="recap_genres_count">%1$d styles au total</string>
+    <string name="recap_albums_count">%1$d albums lancés</string>
+
+    <!-- Les mots courts que la carte met à côté d\'un nombre. -->
+    <string name="recap_note_minutes">minutes</string>
+    <string name="recap_note_share">de tout</string>
+    <string name="recap_note_rank">rang</string>
+    <string name="recap_note_span">du premier au dernier</string>
+    <string name="recap_note_starts">lancements</string>
+    <string name="recap_note_held">minutes tenues</string>
+    <string name="recap_note_first">première écoute</string>
+    <string name="recap_note_last">dernière écoute</string>
+    <string name="recap_note_days">jours</string>
+    <string name="recap_note_per_day">par jour</string>
+    <string name="recap_note_longest">séance la plus longue</string>
+    <string name="recap_note_new">découverts</string>
+    <string name="recap_note_decade">décennie préférée</string>
+    <string name="recap_note_month">mois le plus chargé</string>
+    <string name="recap_note_widest">période la plus variée</string>
+    <string name="recap_note_names">noms</string>
+    <string name="recap_note_genres">styles</string>
+    <string name="recap_value_percent">%1$d%%</string>
+    <string name="recap_value_minutes">%1$d min</string>
+    <string name="recap_value_hours">%1$s h</string>
+    <string name="recap_value_rank">n°%1$d sur %2$d</string>
+    <string name="recap_value_span">%1$s – %2$s</string>
+    <string name="recap_value_names">%1$d artistes</string>
+
+    <!-- Comment l\'écoute s\'est passée, dit une seule fois. -->
+    <string name="recap_mood_devoted">Un seul nom tenait la pièce</string>
+    <string name="recap_mood_explorer">Surtout des découvertes</string>
+    <string name="recap_mood_nocturnal">Quand la maison s\'est tue</string>
+    <string name="recap_mood_ritual">Les mêmes heures, presque chaque jour</string>
+    <string name="recap_mood_steady">Un peu de tout</string>
+    <string name="recap_mood_devoted_line">%1$d%% de chaque minute sont allés à %2$s</string>
+    <string name="recap_mood_explorer_line">%1$d de vos %2$d lectures découvraient un artiste</string>
+    <string name="recap_mood_nocturnal_line">Vous écoutez surtout %1$s</string>
+    <string name="recap_mood_ritual_line">%1$d minutes par lecture, sur %2$d jours</string>
+    <string name="recap_mood_steady_line">%1$d artistes sur %2$d jours</string>
+    <string name="recap_meter_new">noms nouveaux</string>
+    <string name="recap_meter_familiar">déjà entendus</string>
+    <string name="recap_save_this">Enregistrer cette carte</string>
+    <string name="recap_send_this">Envoyer cette carte</string>
 </resources>

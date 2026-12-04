@@ -56,6 +56,18 @@ fun recapHeroValue(stats: RecapStats): Pair<Long, String> {
         stringResource(if (hours) R.string.recap_hours else R.string.recap_minutes)
 }
 
+/** The hero again, for the card catalogue, which is built off the main thread and has no composer. */
+internal fun recapHeroValueOf(context: Context, stats: RecapStats): Pair<Long, String> {
+    val hours = stats.minutes >= HOURS_FROM_MINUTES
+    return (if (hours) stats.minutes / 60L else stats.minutes) to
+        context.getString(if (hours) R.string.recap_hours else R.string.recap_minutes)
+}
+
+/** How a figure of minutes should be written: hours once there are enough of them to warrant it. */
+internal fun recapMinutesFigure(context: Context, minutes: Long): Pair<Long, String> =
+    if (minutes >= HOURS_FROM_MINUTES) minutes / 60L to context.getString(R.string.recap_hours)
+    else minutes to context.getString(R.string.recap_minutes)
+
 /** The band of day a listener falls in, as words. Used by the deck and by the card alike. */
 internal fun recapBandName(context: Context, persona: ListeningPersona): String = context.getString(
     bandRes(persona),

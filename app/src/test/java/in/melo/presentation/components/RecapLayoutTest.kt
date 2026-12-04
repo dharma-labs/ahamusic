@@ -15,8 +15,8 @@ class RecapLayoutTest {
         assertEquals(RecapLayout.Marquee, recapLayoutFor(RecapPeriod.All))
     }
 
-    @Test fun theThreeArrangementsAreDistinct() {
-        assertEquals(3, RecapLayout.entries.distinct().size)
+    @Test fun theArrangementsAreDistinct() {
+        assertEquals(6, RecapLayout.entries.distinct().size)
         assertEquals(4, RecapGround.entries.distinct().size)
     }
 }
