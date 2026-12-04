@@ -65,6 +65,7 @@ import kotlinx.coroutines.CancellationException
 import `in`.melo.data.Music
 import `in`.melo.data.SpotifyAccount
 import `in`.melo.presentation.components.SpotifyPlaylistEditor
+import `in`.melo.utils.SearchNeedle
 import `in`.melo.utils.parseSongCount
 import `in`.melo.ui.theme.MeloLayout
 
@@ -110,7 +111,10 @@ fun PlaylistDetailScreen(model: MeloModel, navController: NavHostController, pla
     }
     // Search inside this playlist, opened from the play row's round button.
     var filter by remember(playlistId) { mutableStateOf("") }
-    val visible = remember(ordered, filter) { ordered.filter { it.second.matchesPlaylistFilter(filter) } }
+    val visible = remember(ordered, filter) {
+        val needle = SearchNeedle.of(filter)
+        ordered.filter { it.second.matchesPlaylistFilter(needle) }
+    }
     val songs = remember(visible) { visible.map { it.second } }
     val isPinned = pins.any { it.id == playlistId }
     val isLiked = playlistId == ui.likedSongs.id
@@ -377,4 +381,4 @@ fun PlaylistDetailScreen(model: MeloModel, navController: NavHostController, pla
 }
 
 /** Title, artists or album contain every word of [query], ignoring case and accents. */
-internal fun Song.matchesPlaylistFilter(query: String): Boolean = `in`.melo.utils.matchesWords(query, title, displayArtist, album)
+internal fun Song.matchesPlaylistFilter(needle: SearchNeedle): Boolean = needle.inAny(title, displayArtist, album)

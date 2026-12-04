@@ -124,7 +124,7 @@ import `in`.melo.playback.DownloadedTrack
 import `in`.melo.playback.CollectionProgress
 import `in`.melo.data.MusicKind
 import `in`.melo.utils.formatSongCount
-import `in`.melo.utils.matchesWords
+import `in`.melo.utils.SearchNeedle
 import `in`.melo.presentation.viewmodel.PlayerViewModel
 import `in`.melo.ui.theme.GoogleSansRounded
 import `in`.melo.ui.theme.LocalMeloDarkTheme
@@ -168,11 +168,10 @@ private fun List<Music>.sortedFor(option: SortOption): List<Music> = when (optio
     else -> this
 }
 
-private fun Music.matchesLibrarySearch(query: String): Boolean =
-    query.isBlank() || matchesWords(query, title, subtitle, album)
+private fun Music.matchesLibrarySearch(needle: SearchNeedle): Boolean = needle.inAny(title, subtitle, album)
 
-private fun List<Music>.matchingLibrarySearch(query: String): List<Music> =
-    if (query.isBlank()) this else filter { it.matchesLibrarySearch(query) }
+private fun List<Music>.matchingLibrarySearch(needle: SearchNeedle): List<Music> =
+    if (needle.blank) this else filter { it.matchesLibrarySearch(needle) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -238,31 +237,38 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
     fun sortOf(tab: LibraryTabId): SortOption =
         sortOptions(tab).firstOrNull { it.storageKey == sortKeys[tab.storageKey] } ?: SortOption.SongDefaultOrder
 
-    val filteredPlaylists = remember(localPlaylists, youTubePlaylists, content?.playlists, searchQuery, sortKeys) {
+    // Ordered once per sort choice, filtered once per letter typed. Re-sorting a few thousand names to
+    // answer a keystroke is the part of library search a finger could feel.
+    val sortedPlaylists = remember(localPlaylists, youTubePlaylists, content?.playlists, sortKeys) {
         (localPlaylists.map { it.asMusic() } + youTubePlaylists + content?.playlists.orEmpty())
-            .sortedFor(sortOf(LibraryTabId.PLAYLISTS)).matchingLibrarySearch(searchQuery)
+            .sortedFor(sortOf(LibraryTabId.PLAYLISTS))
     }
-    val filteredAlbums = remember(content?.albums, searchQuery, sortKeys) {
-        content?.albums.orEmpty().sortedFor(sortOf(LibraryTabId.ALBUMS)).matchingLibrarySearch(searchQuery)
+    val sortedAlbums = remember(content?.albums, sortKeys) {
+        content?.albums.orEmpty().sortedFor(sortOf(LibraryTabId.ALBUMS))
     }
-    val filteredArtists = remember(content?.artists, searchQuery, sortKeys) {
-        content?.artists.orEmpty().sortedFor(sortOf(LibraryTabId.ARTISTS)).matchingLibrarySearch(searchQuery)
+    val sortedArtists = remember(content?.artists, sortKeys) {
+        content?.artists.orEmpty().sortedFor(sortOf(LibraryTabId.ARTISTS))
     }
-    val filteredLocalTracks = remember(localTracks, searchQuery, sortKeys) {
-        localTracks.sortedFor(sortOf(LibraryTabId.LOCAL)).matchingLibrarySearch(searchQuery)
+    val sortedLocalTracks = remember(localTracks, sortKeys) {
+        localTracks.sortedFor(sortOf(LibraryTabId.LOCAL))
     }
-    val filteredLikedTracks = remember(content?.savedTracks, searchQuery) {
-        content?.savedTracks.orEmpty().matchingLibrarySearch(searchQuery)
+    val needle = remember(searchQuery) { SearchNeedle.of(searchQuery) }
+    val filteredPlaylists = remember(sortedPlaylists, needle) { sortedPlaylists.matchingLibrarySearch(needle) }
+    val filteredAlbums = remember(sortedAlbums, needle) { sortedAlbums.matchingLibrarySearch(needle) }
+    val filteredArtists = remember(sortedArtists, needle) { sortedArtists.matchingLibrarySearch(needle) }
+    val filteredLocalTracks = remember(sortedLocalTracks, needle) { sortedLocalTracks.matchingLibrarySearch(needle) }
+    val filteredLikedTracks = remember(content?.savedTracks, needle) {
+        content?.savedTracks.orEmpty().matchingLibrarySearch(needle)
     }
     LaunchedEffect(searchQuery, content?.savedTracksLoaded, content?.savedTrackUris?.size) {
         if (searchQuery.isNotBlank() && content != null && content.savedTracksLoaded < content.savedTrackUris.size) {
             model.loadMoreSavedTracks()
         }
     }
-    val filteredDownloadCollections = remember(downloadCollections, searchQuery) {
+    val filteredDownloadCollections = remember(downloadCollections, needle) {
         downloadCollections.values.sortedBy { it.collection.item.title.lowercase() }.filter { entry ->
-            entry.collection.item.matchesLibrarySearch(searchQuery) ||
-                (searchQuery.isNotBlank() && entry.collection.tracks.any { it.matchesLibrarySearch(searchQuery) })
+            entry.collection.item.matchesLibrarySearch(needle) ||
+                (!needle.blank && entry.collection.tracks.any { it.matchesLibrarySearch(needle) })
         }
     }
 
@@ -343,7 +349,8 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
                                 onMainActionClick = {
                                     if (currentTab == LibraryTabId.PLAYLISTS) { creatingPlaylist = true; return@LibraryActionRow }
                                     if (currentTab == LibraryTabId.DOWNLOADS) {
-                                        ui.playSongsShuffled(downloads.values.filter { it.isComplete && it.track.matchesLibrarySearch(searchQuery) }.map { it.track.toSong() }, downloadsTitle)
+                                        val needle = SearchNeedle.of(searchQuery)
+                                        ui.playSongsShuffled(downloads.values.filter { it.isComplete && it.track.matchesLibrarySearch(needle) }.map { it.track.toSong() }, downloadsTitle)
                                         return@LibraryActionRow
                                     }
                                     if (currentTab == LibraryTabId.LOCAL) {
@@ -426,7 +433,14 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
                                     )
                                 }
                             } else {
-                                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                                HorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    key = { libraryTabs[it].name },
+                                    // The next tab is composed before the finger reaches it, so a swipe
+                                    // moves a list that already exists rather than building one.
+                                    beyondViewportPageCount = 1,
+                                ) { page ->
                                     val tab = libraryTabs[page]
                                     val isEmpty = when (tab) {
                                         LibraryTabId.PLAYLISTS -> localPlaylists.isEmpty() && youTubePlaylists.isEmpty() && content.playlists.isEmpty()
@@ -458,7 +472,7 @@ fun LibraryScreen(model: MeloModel, navController: NavHostController, paddingVal
                                     } else when (tab) {
                                         LibraryTabId.PLAYLISTS -> PlaylistsTab(filteredPlaylists, bottomPadding, open, pin)
                                         LibraryTabId.LIKED -> LikedTab(model, ui, navController, content, bottomPadding, searchQuery)
-                                        LibraryTabId.ALBUMS -> AlbumsTab(filteredAlbums, albumsAsList, ui, bottomPadding, open, pin)
+                                        LibraryTabId.ALBUMS -> AlbumsTab(filteredAlbums, albumsAsList, bottomPadding, open, pin)
                                         LibraryTabId.ARTISTS -> ArtistsTab(filteredArtists, bottomPadding, open, pin)
                                         LibraryTabId.DOWNLOADS -> DownloadsTab(ui, navController, downloadsTitle, bottomPadding, filteredDownloadCollections, searchQuery)
                                         LibraryTabId.LOCAL -> LocalTab(model, ui, navController, filteredLocalTracks, localTitle, bottomPadding, searchQuery)
@@ -517,7 +531,6 @@ private fun PlaylistsTab(playlists: List<Music>, bottom: Dp, open: (Music) -> Un
 private fun AlbumsTab(
     albums: List<Music>,
     asList: Boolean,
-    ui: PlayerViewModel,
     bottom: Dp,
     open: (Music) -> Unit,
     onLongPress: (Music) -> Unit,
@@ -531,7 +544,6 @@ private fun AlbumsTab(
             items(albums, key = Music::id) { item ->
                 AlbumListItem(
                     album = item.toAlbum(),
-                    albumColorSchemePairFlow = ui.getAlbumColorSchemeFlow(item.imageUrl.orEmpty()),
                     onClick = { open(item) },
                     onLongPress = { onLongPress(item) },
                 )
@@ -548,7 +560,6 @@ private fun AlbumsTab(
             items(albums, key = Music::id) { item ->
                 AlbumGridItemRedesigned(
                     album = item.toAlbum(),
-                    albumColorSchemePairFlow = ui.getAlbumColorSchemeFlow(item.imageUrl.orEmpty()),
                     onClick = { open(item) },
                     onLongPress = { onLongPress(item) },
                 )
@@ -581,7 +592,9 @@ private fun LikedTab(
 ) {
     val stable by ui.stablePlayerState.collectAsStateWithLifecycle()
     val saved by model.favorites.collectAsStateWithLifecycle()
-    val matchingTracks = remember(content.savedTracks, searchQuery) { content.savedTracks.matchingLibrarySearch(searchQuery) }
+    val matchingTracks = remember(content.savedTracks, searchQuery) {
+        content.savedTracks.matchingLibrarySearch(SearchNeedle.of(searchQuery))
+    }
     val songs = remember(matchingTracks, saved) { matchingTracks.map { it.toSong(it.id in saved) } }
     var selected by remember { mutableStateOf<Song?>(null) }
     val listState = rememberLazyListState()
@@ -601,7 +614,7 @@ private fun LikedTab(
             contentPadding = PaddingValues(top = 4.dp, bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(`in`.melo.presentation.components.listSpacing()),
         ) {
-            itemsIndexed(songs, key = { index, song -> "$index-${song.id}" }) { _, song ->
+            itemsIndexed(songs, key = { _, song -> song.id }) { _, song ->
                 val current = stable.currentSong?.id == song.id
                 EnhancedSongListItem(
                     song = song,
@@ -713,7 +726,6 @@ private fun DownloadsTab(
                 Column {
                     if (item.kind == MusicKind.Album) AlbumListItem(
                         album = item.toAlbum().copy(songCount = entry.total),
-                        albumColorSchemePairFlow = ui.getAlbumColorSchemeFlow(item.imageUrl.orEmpty()),
                         onClick = { navController.openMusic(ui, item) }, onLongPress = { options = item })
                     else PlaylistItem(playlist = item.toPlaylist().copy(description = formatSongCount(entry.total)),
                         onClick = { navController.openMusic(ui, item) }, onLongPress = { options = item })

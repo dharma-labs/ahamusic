@@ -107,7 +107,9 @@ class SpotifyPlayer(context: Context, scope: CoroutineScope) : AutoCloseable {
                 }
             } catch (_: Exception) { mutableState.value = mutableState.value.copy(buffering = false, error = "The player could not start.") }
         }, ContextCompat.getMainExecutor(context))
-        scope.launch { while (true) { delay(300); controller?.let(::update) } }
+        // Nothing moves while the player is paused, and every real change arrives as an event, so the
+        // safety-net poll can rest instead of rebuilding the same state three times a second.
+        scope.launch { while (true) { delay(if (mutableState.value.playing) 300 else 900); controller?.let(::update) } }
     }
     /**
      * Loads the queue Melo was left at without preparing it, so nothing is fetched until Play is
@@ -166,6 +168,15 @@ class SpotifyPlayer(context: Context, scope: CoroutineScope) : AutoCloseable {
         if (count == 0) return emptyList()
         return (player.currentMediaItemIndex + 1 until count).asSequence()
             .map(player::getMediaItemAt).takeWhile(MediaItem::isQueued).map(::music).toList()
+    }
+
+    /** How many the user queued, counted without turning any of them into [Music]. */
+    private fun userQueueSize(player: Player): Int {
+        val count = player.mediaItemCount
+        var at = player.currentMediaItemIndex + 1
+        var held = 0
+        while (at < count && player.getMediaItemAt(at).isQueued()) { held++; at++ }
+        return held
     }
     /**
      * Spotify's "Add to queue": after the current track and after what the user already queued,
@@ -432,7 +443,8 @@ class SpotifyPlayer(context: Context, scope: CoroutineScope) : AutoCloseable {
     } }
     private fun update(player: Player) {
         refill(player)
-        if (queueChanged || queue.size != player.mediaItemCount) {
+        val rebuilt = queueChanged || queue.size != player.mediaItemCount
+        if (rebuilt) {
             queue = (0 until player.mediaItemCount).map { music(player.getMediaItemAt(it)) }
             queueChanged = false
         }
@@ -448,11 +460,25 @@ class SpotifyPlayer(context: Context, scope: CoroutineScope) : AutoCloseable {
                 ?: if (!`in`.melo.data.NetworkMonitor.online.value) "This track is not available offline."
                 else playbackErrorMessage(failure.errorCode)
         }
-        mutableState.value = Playback(queue, index, player.isPlaying, player.playbackState == Player.STATE_BUFFERING,
+        val buffering = player.playbackState == Player.STATE_BUFFERING
+        mutableState.value = Playback(queue, index, player.isPlaying, buffering,
             player.currentPosition.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-            ShuffleMemory.enabled, player.repeatMode, error, player.hasNextMediaItem() || after.isNotEmpty(), player.playWhenReady, currentAudioFormat(player),
-            userQueue(player).size, hasRadioRecommendations, remainingContextTracks, contextTailId)
+            ShuffleMemory.enabled, player.repeatMode, error, player.hasNextMediaItem() || after.isNotEmpty(), player.playWhenReady,
+            audioFormat(player, index, rebuilt || buffering), userQueueSize(player), hasRadioRecommendations,
+            remainingContextTracks, contextTailId)
         remember(player)
+    }
+
+    /**
+     * The codec of what is playing, kept while the same track runs. Reading `currentTracks` builds a
+     * whole Tracks object every time, and the poll that watches the position runs several times a
+     * second, so asking it on every tick was the most expensive thing a quiet frame did.
+     */
+    private var formatFor = -1
+    private var formatLabel = ""
+    private fun audioFormat(player: Player, index: Int, changed: Boolean): String {
+        if (!changed && index == formatFor) return formatLabel
+        return currentAudioFormat(player).also { formatFor = index; formatLabel = it }
     }
     /** What the queue looked like when it was last written down, compared by identity. */
     private var savedLists: Triple<List<Music>, List<Music>, List<Music>>? = null

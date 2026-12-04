@@ -340,7 +340,6 @@ fun ArtistDetailScreen(
                     items(shown, key = { "artist_section_${title}_" + it.id }, contentType = { "artist_album" }) { album ->
                         Box(Modifier.padding(bottom = 8.dp)) { AlbumListItem(
                             album = album.toAlbum(),
-                            albumColorSchemePairFlow = ui.getAlbumColorSchemeFlow(album.imageUrl.orEmpty()),
                             onClick = { navController.openMusic(ui, album) },
                             onLongPress = { optionsFor = album },
                         ) }

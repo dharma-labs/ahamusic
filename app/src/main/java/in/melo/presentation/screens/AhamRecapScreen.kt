@@ -50,8 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -223,6 +221,7 @@ internal fun AhamRecapScreen(model: MeloModel, navController: NavHostController)
                             busy = busy != null,
                             onSave = { take(page, video = false, save = true) },
                             onClip = { take(page, video = true, save = true) },
+                            onClear = { take(page, video = false, save = true, clear = true) },
                             onShare = { chooser = page },
                         )
                     }
@@ -333,6 +332,7 @@ private fun RecapCardPage(
     busy: Boolean,
     onSave: () -> Unit,
     onClip: () -> Unit,
+    onClear: () -> Unit,
     onShare: () -> Unit,
 ) {
     // Drawn off the main thread, and only while this page is composed: a deck is nine canvases, and
@@ -361,6 +361,8 @@ private fun RecapCardPage(
             )
         }
         Spacer(Modifier.height(MeloLayout.Space4))
+        // Four ways to take a card, all of them named. Two download arrows side by side read as one
+        // button twice, and a transparent card nobody can see coming is a card nobody takes.
         Row(
             horizontalArrangement = Arrangement.spacedBy(MeloLayout.Space3),
             verticalAlignment = Alignment.CenterVertically,
@@ -374,24 +376,43 @@ private fun RecapCardPage(
                 style = MeloButtonStyle.Primary,
                 modifier = Modifier.weight(1f),
             )
-            RecapRound(MeloIcons.ArrowDownward, stringResource(R.string.recap_save_video), !busy, palette, onClip)
-            RecapRound(MeloIcons.Share, stringResource(R.string.recap_share), !busy, palette, onShare)
+            MeloButton(
+                text = stringResource(R.string.recap_share),
+                onClick = onShare,
+                icon = MeloIcons.Share,
+                enabled = !busy,
+                size = MeloButtonSize.Medium,
+                style = MeloButtonStyle.Tonal,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.padding(top = MeloLayout.Space2),
+            horizontalArrangement = Arrangement.spacedBy(MeloLayout.Space3),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Both words, not an arrow and a guess: the clip and the bare card are the two takes people
+            // ask for, and neither survived being buried in a dialog behind a download glyph.
+            MeloButton(
+                text = stringResource(R.string.recap_clip_this),
+                onClick = onClip,
+                icon = MeloIcons.Video,
+                enabled = !busy,
+                size = MeloButtonSize.Medium,
+                style = MeloButtonStyle.Text,
+                modifier = Modifier.weight(1f),
+            )
+            MeloButton(
+                text = stringResource(R.string.recap_clear_this),
+                onClick = onClear,
+                icon = MeloIcons.Image,
+                enabled = !busy,
+                size = MeloButtonSize.Medium,
+                style = MeloButtonStyle.Text,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
-}
-
-@Composable
-private fun RecapRound(icon: ImageVector, label: String, enabled: Boolean, palette: ArtworkPalette, onClick: () -> Unit) {
-    // The theme's own grey would vanish on a card page, so the button wears the ground's darker skin.
-    val fill = lerp(palette.onBackground, palette.background, 0.86f)
-    MeloIconButton(
-        icon = icon,
-        contentDescription = label,
-        onClick = onClick,
-        enabled = enabled,
-        containerColor = fill,
-        contentColor = palette.onBackground,
-    )
 }
 
 @Composable

@@ -717,4 +717,6 @@
     <string name="recap_meter_familiar">déjà entendus</string>
     <string name="recap_save_this">Enregistrer cette carte</string>
     <string name="recap_send_this">Envoyer cette carte</string>
+    <string name="recap_clip_this">Séquence vidéo</string>
+    <string name="recap_clear_this">Sans fond</string>
 </resources>

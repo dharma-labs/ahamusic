@@ -984,18 +984,23 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
     }
     /** Fetches, page by page, the metadata of liked songs this device does not have yet. */
     private suspend fun completeSavedTracks(source: SpotifyLibrary) {
+        var pending = mutableLibrary.value.content ?: return
         var pages = 0
         while (online.value) {
-            val content = mutableLibrary.value.content ?: return
-            if (content.savedTracksLoaded >= content.savedTrackUris.size) break
-            val before = content.savedTracksLoaded
-            val next = source.loadMore(content)
+            if (pending.savedTracksLoaded >= pending.savedTrackUris.size) break
+            val before = pending.savedTracksLoaded
+            val next = source.loadMore(pending)
             if (next.savedTracksLoaded == before) break
-            installLibrary(next, false)
-            if (++pages % SAVE_EVERY_PAGES == 0) saveLibrary()
-            delay(BACKGROUND_REQUEST_GAP_MS)
+            pending = next
+            // Installing hands the whole library to every screen that reads it, and each of them sorts
+            // it again, so a big liked list arrives a few pages at a time rather than once per request.
+            if (++pages % INSTALL_EVERY_PAGES == 0) installLibrary(pending, false)
+            if (pages % SAVE_EVERY_PAGES == 0) saveLibrary()
+            delay(SAVED_TRACK_GAP_MS)
         }
-        if (pages > 0) saveLibrary()
+        if (pages == 0) return
+        installLibrary(pending, false)
+        saveLibrary()
     }
     /**
      * Keeps every page of the library readable without network, a little at a time. Pages come back
@@ -2419,8 +2424,12 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** Device files whose title, artists or album hold every word of [query]. */
-    private fun matchingDeviceFiles(query: String): List<Music> =
-        mutableLocalTracks.value.filter { `in`.melo.utils.matchesWords(query, it.title, it.subtitle, it.album) }.take(MAX_LOCAL_RESULTS)
+    private fun matchingDeviceFiles(query: String): List<Music> {
+        val needle = `in`.melo.utils.SearchNeedle.of(query)
+        return mutableLocalTracks.value.filter {
+            needle.inAny(it.title, it.subtitle, it.album)
+        }.take(MAX_LOCAL_RESULTS)
+    }
 
     /**
      * First page: every source of the active choice at once. Each one is shown as soon as it answers,
@@ -2437,9 +2446,11 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
             var spotifyItems: List<Music>? = null
             var youTubeMixed: List<Music>? = null
             var youTubeSongs: List<Music>? = null
-            val device = if (choice == SearchSource.All) matchingDeviceFiles(query) else emptyList()
+            var device: List<Music> = emptyList()
             val failures = ArrayList<Throwable>()
-            var pending = (if (spotify != null) 1 else 0) + (if (withYouTube) 2 else 0)
+            val withDevice = choice == SearchSource.All
+            var pending = (if (spotify != null) 1 else 0) + (if (withYouTube) 2 else 0) + (if (withDevice) 1 else 0)
+            // Each source writes on the main thread, so the merges never overlap.
             fun publish() {
                 val youTube = (youTubeMixed.orEmpty() + youTubeSongs.orEmpty()).distinctBy(Music::id)
                 val results = (if (choice == SearchSource.Spotify) spotifyItems.orEmpty()
@@ -2453,15 +2464,18 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
                 if (!finished && results.isEmpty()) return
                 mutableDiscovery.update { it.copy(loading = !finished, results = results, error = null) }
             }
-            if (device.isNotEmpty()) publish()
-            // Each source writes on the main thread, so the merges never overlap.
             fun <T> source(name: String, read: suspend () -> T, keep: (T) -> Unit) = launch {
                 val result = try { Result.success(read()) } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) { Result.failure(failure) }
                 android.util.Log.d("AhamSearch", "$name ${android.os.SystemClock.elapsedRealtime() - started} ms ${result.exceptionOrNull()?.let { "${it.javaClass.simpleName} ${it.message}" } ?: "ok"}")
+                // A cancelled keystroke must not publish over the query that replaced it.
+                if (discovery.value.query.trim() != query) return@launch
                 result.onSuccess(keep).onFailure { failures += it }
                 pending--
                 publish()
             }
+            // The whole library is folded and scanned here, which is the one part of a keystroke that
+            // is too much work for the main thread.
+            if (withDevice) source("device", { withContext(Dispatchers.Default) { matchingDeviceFiles(query) } }) { device = it }
             if (spotify != null) source("spotify", { spotify.search(query, locale, null) }) { page ->
                 spotifyItems = page.items
                 mutableDiscovery.update { it.copy(nextPage = page.nextToken) }
@@ -2996,6 +3010,9 @@ class MeloModel(private val app: Application) : AndroidViewModel(app) {
         private const val ALBUM_TTL_MS = 30 * 24 * 60 * 60 * 1000L
         /** Large libraries are read in the background for offline use; Spotify answers 429 to bursts. */
         private const val BACKGROUND_REQUEST_GAP_MS = 1_000L
+        /** Liked songs are the library the user came to read, so they come down four times faster. */
+        private const val SAVED_TRACK_GAP_MS = 250L
+        private const val INSTALL_EVERY_PAGES = 3
         private const val SAVE_EVERY_PAGES = 5
         private const val MAX_BACKGROUND_PAGES = 400
         private const val MAX_DETAIL_PAGES = 30

@@ -12,6 +12,11 @@ import `in`.melo.utils.foldForSearch
 object SearchRanking {
     class Source(val items: List<Music>, val weight: Double = 1.0, val deduplicated: Boolean = true)
 
+    // Compiled once, not once per row per keystroke: a merge walks a few hundred results, and building
+    // these inside the walk was measurably slower than the ranking itself.
+    private val SPACES = Regex("\\s+")
+    private val BRACKET_SUFFIX = Regex("\\s*[(\\[].*$")
+
     fun merge(query: String, sources: List<Source>): List<Music> {
         val scored = sources.flatMapIndexed { order, source ->
             source.items.mapIndexed { index, item -> Scored(item, score(query, item, index) * source.weight, order, source.deduplicated) }
@@ -37,7 +42,7 @@ object SearchRanking {
 
     /** 1 for the exact name, then a start, every word in the name, every word in name and artists, some words. */
     internal fun relevance(query: String, item: Music): Double {
-        val wanted = query.foldForSearch().trim().replace(Regex("\\s+"), " ")
+        val wanted = query.foldForSearch().trim().replace(SPACES, " ")
         if (wanted.isEmpty()) return 0.0
         val title = item.title.foldForSearch()
         val words = wanted.split(' ')
@@ -55,7 +60,7 @@ object SearchRanking {
 
     private fun identity(item: Music): String {
         val artist = item.subtitle.split(',', '&').firstOrNull().orEmpty().foldForSearch().trim()
-        val title = item.title.foldForSearch().replace(Regex("\\s*[(\\[].*$"), "").trim()
+        val title = item.title.foldForSearch().replace(BRACKET_SUFFIX, "").trim()
         return "${item.kind}|$title|${if (item.kind == MusicKind.Artist) "" else artist}"
     }
 }

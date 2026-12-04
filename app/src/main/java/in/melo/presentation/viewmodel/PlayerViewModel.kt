@@ -60,8 +60,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import org.json.JSONArray
 import java.util.concurrent.ConcurrentHashMap
 
@@ -216,21 +214,6 @@ class PlayerViewModel(val model: MeloModel, private val scope: CoroutineScope) {
         .stateIn(scope, SharingStarted.Eagerly, settings.value.navBarCompact)
     val disableBlurAllOver: StateFlow<Boolean> = settings.map { it.disableBlur }.distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, settings.value.disableBlur)
-
-    private val artSchemes = ConcurrentHashMap<String, MutableStateFlow<ColorSchemePair?>>()
-    private val artGate = Semaphore(2)
-
-    /** Palette of an artwork, generated once and shared by every card that shows it. */
-    fun getAlbumColorSchemeFlow(uri: String): StateFlow<ColorSchemePair?> {
-        artSchemes[uri]?.let { return it }
-        val flow = MutableStateFlow<ColorSchemePair?>(null)
-        val existing = artSchemes.putIfAbsent(uri, flow)
-        if (existing != null) return existing
-        if (uri.isNotBlank()) scope.launch {
-            flow.value = artGate.withPermit { colorProcessor.getOrGenerateColorScheme(uri, AlbumArtPaletteStyle.fromStorageKey(settings.value.palette)) }
-        }
-        return flow
-    }
 
     private val mutableScheme = MutableStateFlow<ColorSchemePair?>(null)
     val activePlayerColorSchemePair: StateFlow<ColorSchemePair?> = mutableScheme.asStateFlow()

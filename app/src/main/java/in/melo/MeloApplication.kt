@@ -8,6 +8,7 @@ import `in`.melo.data.NetworkMonitor
 import `in`.melo.data.UsageAnalytics
 import `in`.melo.data.preferences.SettingsStore
 import java.io.File
+import kotlin.concurrent.thread
 
 class MeloApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
@@ -17,7 +18,8 @@ class MeloApplication : Application(), ImageLoaderFactory {
         UsageAnalytics.setEnabled(this, analyticsEnabled)
         `in`.melo.data.diagnostics.DiagnosticLog.init(this)
         `in`.melo.data.diagnostics.DiagnosticLog.catchCrashes()
-        `in`.melo.data.diagnostics.DiagnosticLog.recordPastExits(this)
+        // Android reads the exit history off disk, and nothing on the first screen waits for it.
+        thread(name = "past-exits", isDaemon = true) { runCatching { `in`.melo.data.diagnostics.DiagnosticLog.recordPastExits(this) } }
         NetworkMonitor.start(this)
         `in`.melo.data.youtube.YouTubeMusic.init(this)
         `in`.melo.data.youtube.TrackMatcher.init(this)

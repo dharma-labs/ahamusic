@@ -585,9 +585,12 @@ internal fun playlistMosaic(tracks: List<Music>): String? {
     return if (ids.size >= 4) "https://mosaic.scdn.co/640/${ids.take(4).joinToString("")}" else covers.firstOrNull()
 }
 
+// Every row of a list reads its cover through here, so the pattern is built once rather than per row.
+private val SCDN_IMAGE = Regex("^https://i\\.scdn\\.co/image/([0-9a-f]{8})([0-9a-f]{8})([0-9a-f]{24})$")
+
 internal fun largestSpotifyImage(url: String?): String? {
     if (url == null) return null
-    val match = Regex("^https://i\\.scdn\\.co/image/([0-9a-f]{8})([0-9a-f]{8})([0-9a-f]{24})$").matchEntire(url) ?: return url
+    val match = SCDN_IMAGE.matchEntire(url) ?: return url
     val (family, size, hash) = match.destructured
     val (largest, smaller) = LARGEST_IMAGE[family] ?: return url
     return if (size in smaller) "https://i.scdn.co/image/$family$largest$hash" else url
@@ -595,9 +598,11 @@ internal fun largestSpotifyImage(url: String?): String? {
 
 internal fun spotifyArtwork(value: String?): String? = largestSpotifyImage(rawSpotifyArtwork(value))
 
+private val SPOTIFY_IMAGE_URI = Regex("spotify:image:[a-fA-F0-9]{40}")
+
 private fun rawSpotifyArtwork(value: String?): String? {
     if (value == null) return null
-    if (value.matches(Regex("spotify:image:[a-fA-F0-9]{40}"))) {
+    if (value.matches(SPOTIFY_IMAGE_URI)) {
         return "https://i.scdn.co/image/${value.substringAfterLast(':')}"
     }
     val url = runCatching { value.toHttpUrl() }.getOrNull() ?: return null

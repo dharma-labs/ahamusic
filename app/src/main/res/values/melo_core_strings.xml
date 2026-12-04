@@ -726,6 +726,8 @@
     <string name="recap_meter_familiar">came back to</string>
     <string name="recap_save_this">Save this card</string>
     <string name="recap_send_this">Send this card</string>
+    <string name="recap_clip_this">Save as clip</string>
+    <string name="recap_clear_this">No background</string>
     <string name="follow_us_title">Follow us</string>
     <string name="follow_us_detail">@d4.5dx on Instagram</string>
     <string name="lets_go">Let\'s Go</string>

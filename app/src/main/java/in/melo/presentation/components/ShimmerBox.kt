@@ -9,24 +9,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 
 @Composable
 fun ShimmerBox(modifier: Modifier = Modifier) {
-    // Use MaterialTheme colors for proper dark/light mode support
     val baseColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val highlightColor = MaterialTheme.colorScheme.surfaceContainerHighest
     if (`in`.melo.presentation.utils.rememberReducedMotion()) {
         Box(modifier.background(baseColor))
         return
     }
-    
-    val shimmerColors = listOf(
-        baseColor,
-        highlightColor,
-        baseColor,
-    )
 
     val transition = rememberInfiniteTransition(label = "shimmer")
     val translateAnim = transition.animateFloat(
@@ -38,13 +32,19 @@ fun ShimmerBox(modifier: Modifier = Modifier) {
         label = "shimmerTranslate"
     )
 
-    val brush = Brush.linearGradient(
-        colors = shimmerColors,
-        start = Offset.Zero,
-        end = Offset(x = translateAnim.value, y = translateAnim.value)
-    )
-
+    // The running value is read while drawing, never in composition. A loading screen is a screenful
+    // of these boxes, and a value read up here recomposes every one of them sixty times a second,
+    // which is what made a list of placeholders feel like the app was thinking hard.
     Box(
-        modifier = modifier.background(brush = brush)
+        modifier.drawBehind {
+            val at = translateAnim.value
+            drawRect(
+                Brush.linearGradient(
+                    colors = listOf(baseColor, highlightColor, baseColor),
+                    start = Offset.Zero,
+                    end = Offset(at, at),
+                ),
+            )
+        },
     )
 }

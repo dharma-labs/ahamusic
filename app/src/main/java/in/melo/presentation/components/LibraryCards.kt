@@ -23,11 +23,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.StateFlow
 import `in`.melo.data.model.Album
 import `in`.melo.data.model.Artist
 import `in`.melo.data.model.Playlist
-import `in`.melo.presentation.viewmodel.ColorSchemePair
 import `in`.melo.ui.theme.MeloLayout
 import `in`.melo.ui.theme.artworkOutline
 import `in`.melo.utils.formatSongCount
@@ -36,7 +34,6 @@ import `in`.melo.utils.formatSongCount
 @Composable
 fun AlbumGridItemRedesigned(
     album: Album,
-    albumColorSchemePairFlow: StateFlow<ColorSchemePair?>,
     onClick: () -> Unit,
     isLoading: Boolean = false,
     isSelectionMode: Boolean = false,
@@ -75,7 +72,6 @@ fun ArtistListItem(artist: Artist, onClick: () -> Unit, isLoading: Boolean = fal
 @Composable
 fun AlbumListItem(
     album: Album,
-    albumColorSchemePairFlow: StateFlow<ColorSchemePair?>,
     onClick: () -> Unit,
     isLoading: Boolean = false,
     isSelectionMode: Boolean = false,
