@@ -344,21 +344,26 @@ private fun RecapCardPage(
     val arrived = card
     val appear by animateFloatAsState(if (arrived == null) 0f else 1f, tween(260), label = "recapCard")
 
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(9f / 16f)
-                .clip(RoundedCornerShape(MeloLayout.Space4))
-                .background(palette.divider),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (arrived != null) Image(
-                bitmap = arrived.asImageBitmap(),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().alpha(appear),
-            )
+    // The card is sized from what the actions leave, not from the page width. A 9:16 box driven by
+    // width alone needs 555dp of height on a 360dp phone, which is more than the pager has once the
+    // bar, the tabs and the dots are paid for, so the row underneath it fell outside the viewport and
+    // got clipped: the buttons existed and nobody could reach them.
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .aspectRatio(9f / 16f, matchHeightConstraintsFirst = true)
+                    .clip(RoundedCornerShape(MeloLayout.Space4))
+                    .background(palette.divider),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (arrived != null) Image(
+                    bitmap = arrived.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().alpha(appear),
+                )
+            }
         }
         Spacer(Modifier.height(MeloLayout.Space4))
         // Four ways to take a card, all of them named. Two download arrows side by side read as one
